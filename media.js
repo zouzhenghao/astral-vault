@@ -22,7 +22,13 @@ const music = [
   {title:'Lost Frontier',   id:'USUAN1300039', file:'Lost-Frontier.mp3'},
   {title:'Impact Prelude',  id:'USUAN1100617', file:'Impact-Prelude.mp3'},
   {title:'Heroic Age',      id:'USUAN1100848', file:'Heroic-Age.mp3'},
-  {title:'Black Vortex',    id:'USUAN1300037', file:'Black-Vortex.mp3'}
+  {title:'Black Vortex',    id:'USUAN1300037', file:'Black-Vortex.mp3'},
+  /* 神话及以上：授权曲目中最燃的段落裁切、淡入淡出并统一响度，作为专属主题曲。 */
+  {title:'Rynos Theme',      id:'USUAN1600016', file:'epic-mythic.mp3',       epic:true},
+  {title:'Aggressor',        id:'USUAN1700051', file:'epic-transcendent.mp3', epic:true},
+  {title:'Clash Defiant',    id:'USUAN1600003', file:'epic-eternal.mp3',      epic:true},
+  {title:'Killers',          id:'USUAN1600024', file:'epic-abyssal.mp3',      epic:true},
+  {title:'Call to Adventure',id:'USUAN1300022', file:'epic-omega.mp3',        epic:true}
 ];
 const bedTracks = music.map((m, i) => m.bed ? i : -1).filter(i => i >= 0);
 const mediaBase = 'media/';
@@ -78,7 +84,7 @@ function writeCredits(element) {
   const photoList=document.createElement('ul');
   for (const photo of photos) { const row=document.createElement('li');row.append(`${photo[1]} · `,photoSource(photo));photoList.append(row); }
   const musicHeading=document.createElement('p');
-  musicHeading.append('配乐 · Kevin MacLeod (incompetech.com) · ',makeSource('CC BY 4.0',attributionLicense),' · 现场分段播放与音量渐变。');
+  musicHeading.append('配乐 · Kevin MacLeod (incompetech.com) · ',makeSource('CC BY 4.0',attributionLicense),' · 现场分段播放与音量渐变；神话及以上曲目截取授权原曲的高潮段，做淡入淡出与响度统一。');
   const musicList=document.createElement('ul');
   for (const track of music) { const row=document.createElement('li');row.append(makeSource(track.title,`https://incompetech.com/music/royalty-free/index.html?isrc=${track.id}`));musicList.append(row); }
   const effects=document.createElement('p');

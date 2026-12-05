@@ -62,7 +62,14 @@ Impact Prelude · ISRC USUAN1100617 · https://incompetech.com/music/royalty-fre
 Heroic Age · ISRC USUAN1100848 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100848
 Black Vortex · ISRC USUAN1300037 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300037
 
-Lightless Dawn, Impact Prelude, Heroic Age and Black Vortex were trimmed and re-encoded (112 kbps MP3, short fade in/out) from the originals; the other files are unmodified local copies.
+Mythic-and-above dedicated theme music (climax excerpts, played from 0 s):
+Rynos Theme (MYTHIC, 30 s excerpt) · ISRC USUAN1600016 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600016 · local media/epic-mythic.mp3
+Aggressor (TRANSCENDENT, 40 s excerpt) · ISRC USUAN1700051 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700051 · local media/epic-transcendent.mp3
+Clash Defiant (ETERNAL, 50 s excerpt) · ISRC USUAN1600003 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600003 · local media/epic-eternal.mp3
+Killers (ABYSSAL, 62 s excerpt) · ISRC USUAN1600024 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600024 · local media/epic-abyssal.mp3
+Call to Adventure (OMEGA, 76 s excerpt) · ISRC USUAN1300022 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300022 · local media/epic-omega.mp3
+
+Lightless Dawn, Impact Prelude, Heroic Age and Black Vortex were trimmed and re-encoded (112 kbps MP3, short fade in/out) from the originals; the other files are unmodified local copies. The five mythic-and-above files are derived from the originals by cutting the highest-energy window (chosen by measured RMS envelope), applying a 0.35 s fade-in and a 1.4 s fade-out, loudness-normalising to -16 LUFS and re-encoding at 112 kbps stereo MP3. No melody or composition was altered.
 Artist licensing FAQs and visibility guidance: https://incompetech.com/music/royalty-free/faq.html
 
 SOUND EFFECTS
@@ -82,8 +89,9 @@ ORIGINAL PROCEDURAL ASSETS (created for this project, no third-party licence req
   audio spectrum (AnalyserNode): bass pushes the halo, mids the rings, highs the rays.
   Every frame is computed at runtime; no still frames and no pre-rendered video are used.
   A complete canvas 2D fallback renders the aura when WebGL is unavailable.
-- score.js: ten original reveal phrases (melody, chords, bass, arpeggio) synthesized in
-  real time with Web Audio oscillators; each tier has its own BPM and instrumentation.
+- score.js: five original reveal phrases for COMMON through LEGENDARY (melody, chords,
+  bass, arpeggio) synthesized in real time with Web Audio oscillators; the five higher
+  tiers use the licensed climax excerpts documented above instead.
 - audio.js / game.js: procedural confirmation tones, risers, combo chimes, blessing fanfares,
   hidden-tier chapter stingers and ducking automation generated at runtime.
 - make-motion.py: generates media/stellar-current.gif (128x72, 32 frames, looping).

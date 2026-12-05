@@ -14,8 +14,8 @@ AV.audio = (function () {
   const levelsOut = {bass:0, mid:0, high:0, rms:0};
   let on = true, started = false, trackIndex = bedTracks[0], volume = .6;
   let tidePrev = -1, cueToken = 0;
-  /* 档位 → [配乐序号, 起始秒]；4 档起各有专属高潮曲，越稀有越激烈 */
-  const cuePlan = {4:[3,2], 5:[4,2], 6:[5,3], 7:[6,8], 8:[7,6], 9:[8,22]};
+  /* 档位 → [配乐序号, 起始秒]。4 档用原曲片段；5 档起为专门剪出的高潮段（从 0 秒起播）。 */
+  const cuePlan = {4:[3,2], 5:[9,0], 6:[10,0], 7:[11,0], 8:[12,0], 9:[13,0]};
   const onStatus = [];
   function status(text){ for(const f of onStatus) try{f(text);}catch{} }
   function statusSink(fn){ onStatus.push(fn); }
@@ -189,10 +189,30 @@ AV.audio = (function () {
     if(tier>=7){ sfx('hum2',.2,0); sfx('laser',.16,.4); }
     if(tier>=8){ sfx('rift',.26,.1); sfx('slam',.22,.35); }
     if(tier>=9){ sfx('surge',.3,0); [0,7,12,19].forEach((n,i)=>tone(130*2**(n/12),130*2**(n/12),.2+i*.12,2.4,.06,'triangle',true)); }
-    if(typeof playRevealScore==='function' && seconds>0)
+    /* 神话及以上改用授权原曲剪出的真实高潮段，合成乐句只留给下层档位，避免互相打架。 */
+    if(tier<5 && typeof playRevealScore==='function' && seconds>0)
       playRevealScore(tier,(hz,e,d,dur,g,type,swell)=>tone(hz,e,d,dur,g,type,swell,scoreBus),seconds);
+    if(tier>=5) epicAccents(tier, seconds);
     if(tier>=4) cue(tier);
     if(mut>0) mutation(mut);
+  }
+  /* 神话及以上：在真实主题曲上叠加密度递增的节奏重音，越高档越燃 */
+  function epicAccents(tier, seconds){
+    if(!on||!ctx||seconds<=0)return;
+    const hits=[0,4,6,9,13][tier-5] ?? 13;
+    const names=['clang','shimmer','laser','bell','impact','boom','surge','slam'];
+    for(let i=0;i<hits;i++){
+      const at=(i+.62)*seconds/hits;
+      sfx(names[(i+tier)%names.length],.09+Math.min(.11,tier*.013),at,1+(i%3)*.025);
+      if(i%2===0){
+        const base=98*(1+(i%5));
+        tone(base,base*.5,at,.55,.04,'triangle',true);
+      }
+      if(tier>=8 && i%3===0){
+        const hz=523.25*2**((i%5)/12);
+        tone(hz,hz,at,.75,.026,'sine',true);
+      }
+    }
   }
   /* 变异加冕：高音区琶音 + 闪烁，越稀有的变异层数越多 */
   function mutation(mut){
@@ -256,6 +276,7 @@ AV.audio = (function () {
       if(token!==cueToken){try{cueEl.pause();}catch{};return;}
     }
     bedBus.gain.setTargetAtTime(.1,ctx.currentTime,.08);
+    cueBus.gain.setTargetAtTime(tier>=5 ? .72+(tier-5)*.035 : .7,ctx.currentTime,.05);
     status(`高潮 · ${music[id].title}`);
   }
   function stopCue(){
