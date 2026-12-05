@@ -1,0 +1,65 @@
+'use strict';
+const photos = [
+  ['heic1501a', '创生之柱', 'NASA, ESA/Hubble and the Hubble Heritage Team'],
+  ['heic0506a', '涡状星系 M51', 'NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)'],
+  ['heic0910h', '蝴蝶星云', 'NASA, ESA and the Hubble SM4 ERO Team'],
+  ['heic0601a', '猎户座星云', 'NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team'],
+  ['heic0707a', '船底座星云', 'NASA, ESA, N. Smith (University of California, Berkeley), and The Hubble Heritage Team (STScI/AURA)'],
+  ['heic1509a', 'Westerlund 2 星团', 'NASA, ESA, the Hubble Heritage Team (STScI/AURA), A. Nota (ESA/STScI), and the Westerlund 2 Science Team'],
+  ['heic0615a', '触须星系', 'NASA, ESA, and the Hubble Heritage Team (STScI/AURA)-ESA/Hubble Collaboration. Acknowledgement: B. Whitmore (Space Telescope Science Institute) and James Long (ESA/Hubble).']
+];
+const music = [
+  {title:'Floating Cities', id:'USUAN1600018', file:'Floating-Cities.mp3', beat:.5, offset:0},
+  {title:'Galactic Rap', id:'USUAN2300009', file:'Galactic-Rap.mp3', beat:.5, offset:0},
+  {title:'Inspired', id:'USUAN1600022', file:'Inspired.mp3', beat:.5, offset:0},
+  {title:'Martian Cowboy', id:'USUAN1100349', file:'Martian-Cowboy.mp3'},
+  {title:'Lost Frontier', id:'USUAN1300039', file:'Lost-Frontier.mp3'}
+];
+const mediaBase = 'media/';
+function photoFile(photo) { return `${mediaBase}${photo[0]}${photo[0]==='heic0910h'?'-thumb':''}.jpg`; }
+const attributionLicense = 'https://creativecommons.org/licenses/by/4.0/';
+const sampleNames = ['confirmation','shimmer','field','bell','impact','rift','surge','engine','collapse','echo'];
+const sampleFiles={confirmation:'doorOpen_000',shimmer:'laserSmall_002',field:'forceField_002',bell:'impactMetal_002',impact:'lowFrequency_explosion_001',rift:'explosionCrunch_003',surge:'spaceEngineLarge_001',engine:'engineCircular_003',collapse:'lowFrequency_explosion_000',echo:'computerNoise_001'};
+const soundSamples = new Map();
+const playingSamples = new Set();
+let samplesLoaded = false;
+function loadSamples(audio) {
+  if (samplesLoaded || location.protocol === 'file:') return;
+  samplesLoaded = true;
+  for (const name of sampleNames) {
+    fetch(`${mediaBase}${sampleFiles[name]}.ogg`)
+      .then(response => { if (!response.ok) throw new Error(name); return response.arrayBuffer(); })
+      .then(bytes => audio.decodeAudioData(bytes))
+      .then(buffer => soundSamples.set(name,buffer)).catch(()=>{});
+  }
+}
+function sample(audio, target, name, amount=.2, delay=0) {
+  if (!soundSamples.has(name)) return;
+  const source=audio.createBufferSource(), gain=audio.createGain();
+  source.buffer=soundSamples.get(name);gain.gain.value=amount;
+  source.connect(gain);gain.connect(target);
+  playingSamples.add(source);
+  source.onended=()=>{playingSamples.delete(source);source.disconnect();gain.disconnect();};
+  source.start(audio.currentTime+delay);
+}
+function stopSamples() {
+  for (const source of playingSamples) { try { source.stop(); } catch {} }
+  playingSamples.clear();
+}
+function makeSource(text, url) {
+  const link=document.createElement('a');link.href=url;link.textContent=text;link.target='_blank';link.rel='noopener';return link;
+}
+function photoSource(photo) { return makeSource(photo[2],`https://esahubble.org/images/${photo[0]}/`); }
+function writeCredits(element) {
+  const heading=document.createElement('p');
+  heading.append('天体观测照片 · ESA/Hubble · ',makeSource('CC BY 4.0',attributionLicense),' · 舞台使用裁切、亮度和光效叠加。');
+  const photoList=document.createElement('ul');
+  for (const photo of photos) { const row=document.createElement('li');row.append(`${photo[1]} · `,photoSource(photo));photoList.append(row); }
+  const musicHeading=document.createElement('p');
+  musicHeading.append('配乐 · Kevin MacLeod (incompetech.com) · ',makeSource('CC BY 4.0',attributionLicense),' · 现场分段播放与音量渐变。');
+  const musicList=document.createElement('ul');
+  for (const track of music) { const row=document.createElement('li');row.append(makeSource(track.title,`https://incompetech.com/music/royalty-free/index.html?isrc=${track.id}`));musicList.append(row); }
+  const effects=document.createElement('p');
+  effects.append('音效采样 · ',makeSource('Sci-Fi Sounds by Kenney','https://opengameart.org/content/sci-fi-sounds'),' · ',makeSource('CC0 1.0','https://creativecommons.org/publicdomain/zero/1.0/'),'。抽卡和弦与声部由本项目实时合成。');
+  element.append(heading,photoList,musicHeading,musicList,effects);
+}
