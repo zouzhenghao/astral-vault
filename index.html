@@ -51,6 +51,13 @@
         </div>
       </div>
 
+      <div class="ritual" id="ritual" hidden aria-hidden="true">
+        <div class="ritual-halo" id="ritual-halo"></div>
+        <div class="ritual-star" id="ritual-star">✦</div>
+        <div class="ritual-symbol" id="ritual-symbol"></div>
+        <div class="ritual-flash" id="ritual-flash"></div>
+      </div>
+
       <div class="announce" id="announce" hidden><span id="announce-text"></span></div>
       <div class="beam" id="beam" hidden aria-hidden="true"></div>
       <div class="credit" id="credit"></div>
@@ -123,6 +130,7 @@
     <summary>概率、规则与素材授权</summary>
     <div class="odds-table" id="odds-table"></div>
     <p>每一抽都是独立的密码学无偏随机抽样，概率池总量 <code>10^18</code>。连续 9 次未达到史诗后触发概率保护：普通档让出 <code>13 in 200</code> 的概率给史诗档，直到抽出史诗或更高。每抽随机获得 1–50 点运气，<b>运气值就是本抽进入「幸运率池」的百分比</b>（非普通档按 ×2 饱和放大，普通档始终保留余量）。每累计 10 抽，下一抽的运气值翻倍（最高 100% 必进幸运池），随后重新掷出基础运气。</p>
+    <p><b>新手保底</b>：每台设备第 100 次自然抽取必得一枚<b>神话 · 无光眼</b>，并完整播放专属主题曲，作为开局的惊喜。它只触发一次、只算真实抽取，不写入概率池，也不外挂注入计数。</p>
     <p><b>星尘与祝福</b>：每抽按档位获得星尘（稀有越高越多），首次发现 ×3，携带变异按稀有度加成，观测热度最高再 ×3，命中愿望单再 ×2。星尘可升级四项祝福：幸运底座（运气下限 +4／级）、星潮感召（星潮概率 +1%／级）、稀有共鸣（史诗及以上权重 +6%／级）、星尘富集（星尘收益 +25%／级）。所有加成都实时反映在上方概率面板。</p>
     <p>所有概率统一显示为整数「<code>1 in N</code>」（四舍五入到最接近的整数分母，不出现小数点）；分母超过 24 位时用 10 的整数次幂表示。右侧细条表示该档在当前状态下的实际占比。</p>
     <p><b>星潮</b>：每一抽有 6% 概率降临，持续 5 抽，期间非普通档按 ×3 倍率饱和叠加。星潮与幸运率池是乘法叠加，两者同时生效时普通档依然保留余量，不会出现加成被上限吞掉的情况。概率面板会实时显示当前实际概率。</p>

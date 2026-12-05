@@ -16,7 +16,7 @@ const tiers = [
   {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:10_000_000_000n,          seconds:30,   glyph:'✷', names:[], score:'Interloper', cut:3, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'], times:[0,2.4,7,11.8,18.6]},
   {name:'永夜', rank:'ETERNAL',      cn:'永夜', color:'#9fb8ff', weight:10_000_000n,              seconds:38,   glyph:'❂', names:[], score:'Minima', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临'], times:[0,2.8,8.4,14,22,30]},
   {name:'寂灭', rank:'ABYSSAL',      cn:'寂灭', color:'#ff739f', weight:10_000n,                  seconds:48,   glyph:'◍', names:[], score:'Hero Down', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声'], times:[0,3.2,9.6,16,25.2,34,41]},
-  {name:'终焉', rank:'OMEGA',        cn:'终焉', color:'#fff0c4', weight:1n,                        seconds:60,   glyph:'✶', names:[], score:'Corruption', cut:5, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声','终焉之环'], times:[0,3.8,11.2,18.8,29.4,39.6,48.2,55]}
+  {name:'终焉', rank:'OMEGA',        cn:'终焉', color:'#fff0c4', weight:1n,                        seconds:60,   glyph:'✶', names:[], score:'Final Battle of the Dark Wizards', cut:5, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声','终焉之环'], times:[0,3.8,11.2,18.8,29.4,39.6,48.2,55]}
 ];
 /* 变异：与档位独立判定，再把该卡的概率分母乘以对应倍数。 */
 const MUTATIONS = [
@@ -184,6 +184,7 @@ function load() {
       tide:Math.min(5, natural(s.tide)),
       tides:natural(s.tides),
       dust:natural(s.dust),
+      pity:Boolean(s.pity),
       heat:Math.min(100, natural(s.heat)),
       milestone:Math.min(MILESTONES.length, natural(s.milestone)),
       wish:Number.isInteger(s.wish) && s.wish >= -1 && s.wish <= 9 ? s.wish : -1,
@@ -196,7 +197,7 @@ function load() {
     return {counts:{}, ach:{}, total:0, streak:0, luckProgress:0, luckBase:rollLuck(), luckReady:false,
       reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, equipped:null, filter:-1, lab:false, cheat:false,
       auto:false, autoTarget:2, autoSpeed:0, autoRolls:0, tide:0, tides:0,
-      dust:0, heat:0, milestone:0, wish:-1, bless:{luck:0, tide:0, rare:0, dust:0}, history:[]};
+      dust:0, pity:false, heat:0, milestone:0, wish:-1, bless:{luck:0, tide:0, rare:0, dust:0}, history:[]};
   }
 }
 const state = load();
@@ -220,6 +221,8 @@ const stage=$('stage'), sky=$('sky'), plateRank=$('plate-rank'), plateName=$('pl
   cutSymbol=$('cut-symbol'), cutRank=$('cut-rank'), cutName=$('cut-name'), cutOdds=$('cut-odds'),
   cutMult=$('cut-mult'), cutMut=$('cut-mut'), cutTrack=$('cut-track'), cutPhase=$('cut-phase'),
   announce=$('announce'), announceText=$('announce-text'), beam=$('beam'), flash=$('flash'),
+  ritual=$('ritual'), ritualHalo=$('ritual-halo'), ritualStar=$('ritual-star'),
+  ritualSymbol=$('ritual-symbol'), ritualFlash=$('ritual-flash'),
   credit=$('credit'), btnSkip=$('btn-skip'), btnRoll=$('btn-roll'), filters=$('filters'),
   collection=$('collection'), presets=$('presets'), oddsTable=$('odds-table'),
   lab=$('lab'), labToggle=$('lab-toggle'), tideBar=$('tide'), tideText=$('tide-text');
@@ -659,15 +662,83 @@ function startCutscene() {
   showMut(card.mut);
   cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} ${odds.phrase} · 主题曲 ${t.score}`;
   beam.hidden = t.cut < 2; announce.hidden = t.cut < 2;
+  /* 高稀有度：升格走完后先走 Roblox 式仪式（静默黑屏→星→符号→白光爆发），再揭晓 */
+  active.ritualPending = card.tier >= 6 && mode === 0 && !demo;
   if (ladder.length) showEscalation(ladder[0], ladder.length);
   else {
     if (t.cut >= 2) announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
     AV.engine.burst(card.tier); impact(card.tier);
-    /* 减少动态时没有升格阶梯，动画后立即进主题曲 */
-    if (card.tier >= 5) AV.audio.enterEpic(card.tier, scoreTime(card.tier, mode));
+    if (active.ritualPending) startRitual();
+    else if (card.tier >= 5) AV.audio.enterEpic(card.tier, scoreTime(card.tier, mode));
   }
   AV.audio.reveal(card.tier, scoreTime(card.tier, mode), card.mut);
   if (card.tier >= 5) AV.audio.prepareEpic(card.tier);
+}
+
+/* === Roblox 式分级仪式 ===
+   升格落定后：全场静音 → 黑屏 → 中心星旋转 → 专属符号脉冲两次 → 全屏白光 → 疯狂特效 → 揭晓。
+   档位越高：星越大、仪式越长、符号脉冲越多、白光越猛。STAR/SYMBOL 用档位专属字形。 */
+const RITUAL = {
+  6:{dur:2.6, star:'✦', pulses:2, flash:1.0},
+  7:{dur:3.1, star:'✧', pulses:2, flash:1.25},
+  8:{dur:3.6, star:'✷', pulses:3, flash:1.5},
+  9:{dur:4.3, star:'✶', pulses:4, flash:1.9}
+};
+function startRitual() {
+  if (!active || active.ritual) return;
+  const {card} = active, cfg = RITUAL[Math.min(9, Math.max(6, card.tier))];
+  active.ritual = {t0:performance.now(), cfg, revealed:false, pulse:0, burst:false};
+  stage.style.setProperty('--aura', tiers[card.tier].color);
+  ritual.hidden = false; ritual.className = 'ritual enter';
+  ritual.dataset.tier = String(card.tier);
+  ritualStar.textContent = cfg.star;
+  ritualSymbol.textContent = tiers[card.tier].glyph;
+  ritualFlash.classList.remove('go');
+  AV.audio.ritualSilence();          /* 所有声音消失 */
+  AV.audio.prepareEpic(card.tier);   /* 静默期后台把主题曲解码好，白光瞬间零延迟砸下 */
+  $('live').textContent = '信号临界…';
+}
+function updateRitual(now) {
+  const r = active?.ritual; if (!r) return;
+  const e = (now - r.t0) / 1000, cfg = r.cfg, cd = active.card;
+  const {dur, pulses, flash} = cfg;
+  /* 前半段：星旋转，符号按节奏脉冲（越稀有一次数越多） */
+  const pulseAt = i => dur * .16 + i * (dur * .13);
+  for (let i = r.pulse; i < pulses; i++) {
+    if (e >= pulseAt(i)) {
+      r.pulse = i + 1;
+      ritualSymbol.classList.remove('pulse'); void ritualSymbol.offsetWidth;
+      ritualSymbol.style.animationDuration = `${Math.max(.4,.82-i*.12)}s`;
+      ritualSymbol.classList.add('pulse');
+      AV.engine.burst(cd.tier - 2);
+    }
+  }
+  /* 临界点：全屏白光 + 雷声爆发 + 疯狂特效，同时揭晓并砸下主题曲 */
+  if (!r.burst && e >= dur) {
+    r.burst = true;
+    ritualFlash.style.animationDuration = `${flash}s`;
+    ritualFlash.classList.remove('go'); void ritualFlash.offsetWidth; ritualFlash.classList.add('go');
+    stage.classList.remove('ritual-shake'); void stage.offsetWidth;
+    if (!state.reduced) stage.classList.add('ritual-shake');
+    AV.audio.ritualBurst(cd.tier);
+    /* 疯狂特效：多级爆发 + 闪电，越高档越密 */
+    AV.engine.burst(cd.tier); AV.engine.burst(cd.tier);
+    for (let i = 0; i < Math.min(6, cd.tier - 3); i++) AV.engine.burst(cd.tier);
+    settleReveal();
+  }
+  /* 白光退去后移除仪式层，露出底下的揭晓画面 */
+  if (r.burst && e >= dur + flash * .92) {
+    ritual.classList.add('leaving');
+    setTimeout(() => { ritual.hidden = true; ritual.className = 'ritual'; }, 520);
+    AV.audio.ritualRestore();
+    active.ritual = null;
+    active.settled = true;
+  }
+}
+function endRitual() {
+  ritual.hidden = true; ritual.className = 'ritual';
+  if (active) { active.ritual = null; active.ritualPending = false; }
+  AV.audio.ritualRestore();
 }
 /* 完成全部升格后，切回真实光环并正式揭晓。 */
 function settleReveal() {
@@ -686,8 +757,9 @@ function settleReveal() {
   AV.engine.burst(card.tier); impact(card.tier);
   if (t.cut >= 2) announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
   $('live').textContent = `信号锁定：${t.rank} · ${card.title}`;
-  /* 升格动画全部走完才放主题曲：先看到阶段推进，再听到高潮砸下来 */
-  if (card.tier >= 5) AV.audio.enterEpic(card.tier, scoreTime(card.tier, active.mode));
+  /* 仪式档：主题曲由仪式白光瞬间接手；非仪式档升格走完即放 */
+  if (card.tier >= 5 && !active.ritualPending) AV.audio.enterEpic(card.tier, scoreTime(card.tier, active.mode));
+  if (card.tier >= 5 && active.ritual) AV.audio.enterEpic(card.tier, scoreTime(card.tier, active.mode));
 }
 function animate(now) {
   if (!active) return;
@@ -707,9 +779,11 @@ function animate(now) {
     if (want !== active.escIndex) {
       active.escIndex = want;
       if (want < active.ladder.length) showEscalation(active.ladder[want], active.ladder.length);
-      else { active.settled = true; settleReveal(); }
+      else { active.settled = true; if (active.ritualPending) startRitual(); else settleReveal(); }
     }
   }
+  /* 仪式时间线：静默黑屏 → 星 → 符号脉冲 → 白光爆发 → 揭晓，期间冻结章节推进 */
+  if (active.ritual) { updateRitual(now); frame = requestAnimationFrame(animate); return; }
   if (card.tier >= 6 && !state.reduced && active.mode === 0) {
     const ph = hiddenPhase(t, card.tier), extra = t >= tier.seconds ? layerAt(t, card.tier) : 0n;
     if (ph !== active.phase || extra !== active.extra) {
@@ -745,6 +819,11 @@ function finish() {
   if (!active) return;
   cancelAnimationFrame(frame);
   const {card, demo, odds, mode} = active;
+  /* 跳过/提前结束：若仪式正在进行，直接补完揭晓并把声音拉回，避免永久静音 */
+  if (active.ritual) {
+    if (!active.ritual.burst) { AV.audio.ritualBurst(card.tier); settleReveal(); }
+    endRitual();
+  }
   /* 神话以上主题曲播到音频自然结束，不在演出结束时硬切 */
   AV.audio.stopTransient(card.tier >= 5 && !demo);
   active = null;
@@ -799,6 +878,13 @@ function drawOnce() {
     plateOdds.textContent = '此浏览器无法读取随机数，请使用现代浏览器';
     return;
   }
+  /* 新手里程碑保底：本机第 100 抽必送一枚神话·无光眼（Rynos Theme），震撼开局。
+     只在新设备的自然抽取里触发一次；外挂注入与试看不计入，不影响概率池公平。 */
+  let pityGift = false;
+  if (!state.pity && state.total + 1 === 100) {
+    card = makeCard(5, 0, 0);            /* 神话 · 无光眼 */
+    state.pity = true; pityGift = true;
+  }
   const odds = tierOdds(card.tier, card, state.streak >= 9, luckValue, tide);
   const isNew = !state.counts[card.id];
   state.counts[card.id] = (state.counts[card.id] || 0) + 1;
@@ -820,12 +906,14 @@ function drawOnce() {
   AV.audio.preRoll(); AV.audio.dust(Math.min(9, card.tier));
   if (Math.floor(state.heat / 20) > Math.floor(heatBefore / 20)) AV.audio.combo(Math.floor(state.heat / 20) * 2);
   if (wishHit) { AV.audio.ui('wish'); toast(`愿望达成 · ${card.title} · 星尘 ×2`); }
+  if (pityGift) setTimeout(() => { toast('幸运回馈 · 第 100 抽 · 神话 · 无光眼'); AV.audio.milestone(); }, 650);
   while (state.milestone < MILESTONES.length && state.total >= MILESTONES[state.milestone][0]) {
     const [n, reward] = MILESTONES[state.milestone];
     state.dust += reward; state.milestone += 1;
     setTimeout(() => { AV.audio.milestone(); toast(`里程碑 · 累计 ${n} 抽 · 奖励 ${reward.toLocaleString('en-US')} 星尘`); renderBless(); renderHUD(); }, 900);
   }
-  const mode = state.auto ? state.autoSpeed : 0;
+  /* 保底这一抽强制完整演出：哪怕开着自动极速也放慢，让神话主题曲完整砸下来 */
+  const mode = pityGift ? 0 : (state.auto ? state.autoSpeed : 0);
   const delay = (state.reduced || mode === 2) ? 0 : AV.audio.beatDelay();
   AV.audio.riser(delay);
   perform(card, false, odds, delay, mode);

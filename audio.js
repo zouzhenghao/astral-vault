@@ -443,6 +443,32 @@ AV.audio = (function () {
     for(const o of scoreVoices.slice()){try{o.stop();}catch{}}
     scoreVoices.length=0;
   }
+  /* ---- Roblox 式分级仪式：静默 → 白光爆发 → 恢复 ----
+     静默把所有总线压到近零，让「所有声音消失」真的发生；爆发瞬间逐层拉回并砸下雷声与巨型下潜。 */
+  let ritualMuted=false;
+  function ritualSilence(){
+    if(!ctx)return;
+    ritualMuted=true;
+    const t=ctx.currentTime;
+    if(master){ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(.0001,t,.055); }
+  }
+  function ritualBurst(tier){
+    if(!ctx)return;
+    const t=ctx.currentTime, g=1+Math.max(0,tier-6)*.14;
+    if(master){ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(.55*volume,t,.045); }
+    sfx('boom2',.42*g,0); sfx('slam',.34*g,.03); sfx('surge',.32*g,.06);
+    sub(0,2.4,.3*g,34);
+    tone(46,24,0,2,.26*g,'triangle');
+    noise(2,.16*g,0,9600,1.5);
+    [0,7,12,19,24].forEach((n,i)=>tone(262*2**(n/12),262*2**(n/12)*1.01,i*.07,1.7,.05*g,'sine',true));
+    status('仪式爆发');
+  }
+  function ritualRestore(){
+    if(!ctx||!ritualMuted)return;
+    ritualMuted=false;
+    const t=ctx.currentTime;
+    if(master){ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(.55*volume,t,.12); }
+  }
   function enable(){
     if(!ensure())return false;
     on=true;playBed();return true;
@@ -464,6 +490,7 @@ AV.audio = (function () {
   }
   return {statusSink,enable,toggle,setTrack,nextBed,setVolume,beatDelay,levels,spectrum,ui,riser,dust,combo,bless,milestone,heat,
     preRoll,reveal,prepareEpic,enterEpic,mutation,escalate,cue,hiddenPhase,tide,stopTransient,stopScore,stopAll,
+    ritualSilence,ritualBurst,ritualRestore,
     get on(){return on;}, get ready(){return !!ctx;}, get started(){return started;},
     get track(){return trackIndex;}};
 })();
