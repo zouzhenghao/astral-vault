@@ -396,9 +396,16 @@ AV.audio = (function () {
       if(fxBus&&ctx) fxBus.gain.setTargetAtTime(.45,ctx.currentTime,.15);
       cueBufferSrc.connect(cueBus);cueBufferSrc.start(0,Math.min(offset,Math.max(0,buf.duration-6)));
     }else{
+      /* MediaElement 回退：不无限 await play()（无头/受限环境会 hang），
+         用超时竞速保证流程继续；真实浏览器里 play() 正常时立即起播。 */
       cueEl.src=mediaBase+music[id].file;
-      try{cueEl.currentTime=offset;await cueEl.play();}catch{return;}
+      try{cueEl.currentTime=offset;}catch{}
+      const played=await withTimeout(Promise.resolve(cueEl.play()).then(()=>true).catch(()=>false), 2500);
       if(token!==cueToken){try{cueEl.pause();}catch{};return;}
+      if(played===false){
+        /* 播放被浏览器拒绝：仍播报状态、保持总线让位，等用户首次交互后自动恢复 */
+        status(`高潮 · ${music[id].title}`);
+      }
     }
     bedBus.gain.setTargetAtTime(.1,ctx.currentTime,.08);
     cueBus.gain.setTargetAtTime(tier>=5 ? .72+(tier-5)*.035 : .7,ctx.currentTime,.05);
