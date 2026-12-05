@@ -90,6 +90,10 @@ code{font:12px/1.5 var(--mono);color:var(--gold)}
 .cut-phase[data-ch="7"]{--pc:#fff0c4}
 .cut-phase[data-ch]{color:var(--pc);border-color:color-mix(in srgb,var(--pc) 60%,transparent);text-shadow:0 0 18px var(--pc)}
 .cut-phase[data-ch="2"],.cut-phase[data-ch="7"]{box-shadow:0 0 24px color-mix(in srgb,var(--pc) 35%,transparent)}
+/* 终焉之环加冕：第 8 阶段徽章金色呼吸 + 光晕扩散，辨识度质变 */
+.cut-phase[data-ch="7"]{background:linear-gradient(100deg,#7a5c14,#fff0c4 45%,#7a5c14);color:#2a1c00;font-weight:800;border-color:#fff0c4;animation:phaseIn .5s cubic-bezier(.2,1.2,.3,1),crownGlow 1.1s ease-in-out infinite}
+@keyframes crownGlow{0%,100%{box-shadow:0 0 20px #fff0c466,0 0 40px #ffd56633}50%{box-shadow:0 0 34px #fff0c4cc,0 0 72px #ffd56666}}
+.reduced .cut-phase[data-ch="7"]{animation:phaseIn .5s cubic-bezier(.2,1.2,.3,1)}
 .cut-banner{position:relative;z-index:4;text-align:center;padding:0 18px;animation:bannerIn .6s cubic-bezier(.2,.9,.25,1)}
 @keyframes bannerIn{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}
 .cut-rank{font:12px/1 var(--mono);letter-spacing:.4em;color:var(--aura);margin-bottom:12px}

@@ -82,6 +82,16 @@ AV.engine = (function () {
       }
       ring*=1.+mid*1.1;
       ring*=chRing;
+      /* 终焉之环：ch>7.5 专属质变形态——两道巨型逆旋金环 + 24 道加冕辐条 + 中心光核 */
+      float crown=0.;
+      if(ch>7.5){
+        float cr1=core*3.6+.012*sin(t*1.1);
+        float cr2=core*4.45-.009*sin(t*.9);
+        crown+=band(qr,cr1,150.)*(.55+.45*cos(qa*24.-t*2.1));
+        crown+=band(qr,cr2,150.)*(.42+.42*cos(qa*32.+t*1.6));
+        crown+=pow(.5+.5*cos(qa*24.-t*1.4),20.)*exp(-3.6*qr)*1.25;  /* 24 道辐条 */
+        crown*=1.+bass*.7+mid*.4;
+      }
       /* 射线：高频越强越锐，双旋向 */
       float rays=8.+tier*4.+mod(u_variant,5.);
       float ray=pow(.5+.5*cos(qa*rays-t*(1.05+high)),10.)*exp(-5.2*qr)*(.4+.6*sin(t*2.5+qr*20.));
@@ -125,9 +135,15 @@ AV.engine = (function () {
       if(mut>4.5){ halo+=exp(-9.*qr)*.28; ray*=1.4; }
       /* 中心横向耀斑 */
       float flare=exp(-abs(p.y)*58.)*exp(-abs(p.x)*1.6)*(.055+tier*.012)*(1.+bass);
-      float light=dust+halo+ring*1.3+ray*.9+wave*1.15+neb+charge+disk*.95+arms+flare;
+      float light=dust+halo+ring*1.3+ray*.9+wave*1.15+neb+charge+disk*.95+arms+flare+crown;
       light*=(u_phase>1.5?1.6:1.2)*boost*chBright;
       vec3 rgb=vec3(light);
+      /* 终焉之环：外环染成加冕金，中心核泛白 */
+      if(ch>7.5){
+        float crownMix=clamp(crown*.55,0.,1.);
+        rgb=mix(rgb,rgb*vec3(1.12,1.0,.68),crownMix);
+        rgb+=vec3(1.,.96,.8)*exp(-qr*7.)*.35;
+      }
       /* 高档常驻色散，冲击瞬间额外拉开 */
       if(tier>4.5){
         float sp=.0028+min(tier-4.,6.)*.0016+u_shock*.012;

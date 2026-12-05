@@ -16,7 +16,7 @@ const tiers = [
   {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:10_000_000_000n,          seconds:30,   glyph:'✷', names:[], score:'Interloper', cut:3, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'], times:[0,2.4,7,11.8,18.6]},
   {name:'永夜', rank:'ETERNAL',      cn:'永夜', color:'#9fb8ff', weight:10_000_000n,              seconds:38,   glyph:'❂', names:[], score:'Minima', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临'], times:[0,2.8,8.4,14,22,30]},
   {name:'寂灭', rank:'ABYSSAL',      cn:'寂灭', color:'#ff739f', weight:10_000n,                  seconds:48,   glyph:'◍', names:[], score:'Hero Down', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声'], times:[0,3.2,9.6,16,25.2,34,41]},
-  {name:'终焉', rank:'OMEGA',        cn:'终焉', color:'#fff0c4', weight:1n,                        seconds:60,   glyph:'✶', names:[], score:'Final Battle of the Dark Wizards', cut:5, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声','终焉之环'], times:[0,3.8,11.2,18.8,29.4,39.6,48.2,55]}
+  {name:'终焉', rank:'OMEGA',        cn:'终焉', color:'#fff0c4', weight:1n,                        seconds:60,   glyph:'✶', names:[], score:'Final Battle of the Dark Wizards', cut:5, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声','终焉之环'], times:[0,3.6,10.4,17.5,26.5,34.5,42,49]}
 ];
 /* 变异：与档位独立判定，再把该卡的概率分母乘以对应倍数。 */
 const MUTATIONS = [
@@ -792,7 +792,8 @@ function animate(now) {
     if (ph !== active.phase || extra !== active.extra) {
       active.phase = ph; active.extra = extra;
       const deepest = ph >= tier.chapters.length;
-      AV.engine.setChapter(deepest ? -1 : ph);   /* 阶段跃迁：光场形态随章节切换 */
+      /* 深层回响保留终焉之环视觉（ch=7 封顶），不让加冕形态被清掉 */
+      AV.engine.setChapter(deepest ? Math.min(7, tier.chapters.length - 1) : ph);   /* 阶段跃迁：光场形态随章节切换 */
       cutPhase.hidden = false;
       cutPhase.dataset.ch = String(ph);
       cutPhase.textContent = deepest
