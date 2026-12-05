@@ -27,6 +27,8 @@
       <canvas class="layer" id="fx" aria-hidden="true"></canvas>
       <div class="vignette" aria-hidden="true"></div>
       <div class="grain" aria-hidden="true"></div>
+      <div class="flash" id="flash" aria-hidden="true"></div>
+      <div class="tide" id="tide" hidden><span id="tide-text"></span></div>
 
       <div class="plate" id="plate">
         <div class="plate-rank" id="plate-rank">STANDBY</div>
@@ -41,6 +43,7 @@
         <div class="cut-banner">
           <div class="cut-rank" id="cut-rank"></div>
           <div class="cut-name" id="cut-name"></div>
+          <div class="cut-mut" id="cut-mut" hidden></div>
           <div class="cut-chance">CHANCE OF <b id="cut-odds"></b></div>
           <div class="cut-mult" id="cut-mult" hidden></div>
           <div class="cut-track" id="cut-track"></div>
@@ -59,6 +62,17 @@
         <div class="hud-item"><label>运气值</label><b id="hud-luck">--</b><small id="hud-luck-note">随机 1–50</small></div>
         <div class="hud-item"><label>十抽进度</label><b id="hud-progress">0 / 10</b><div class="bar"><i id="bar-luck"></i></div></div>
         <div class="hud-item"><label>概率保护</label><b id="hud-pity">0 / 9</b><div class="bar"><i id="bar-pity"></i></div></div>
+        <div class="hud-item"><label>星潮</label><b id="hud-tide">未降临</b><div class="bar"><i id="bar-tide"></i></div></div>
+      </div>
+      <div class="auto-line">
+        <button type="button" id="btn-auto" aria-pressed="false">自动观测：关</button>
+        <label>目标 <select id="auto-target" aria-label="自动观测目标档位"></select></label>
+        <label>速度 <select id="auto-speed" aria-label="自动观测速度">
+          <option value="0">标准 · 完整演出</option>
+          <option value="1">快速 · 3 秒</option>
+          <option value="2">极速 · 跳过演出</option>
+        </select></label>
+        <span id="auto-note"></span>
       </div>
       <div class="audio-line">
         <label>氛围曲目 <select id="track" aria-label="氛围曲目"></select></label>
@@ -80,10 +94,19 @@
     <p class="hint">点已发现的光环可装备到展示台，或重播它的专属揭晓演出。</p>
   </section>
 
+  <section class="panel">
+    <div class="panel-head"><h2>观测统计与成就</h2><small id="stats-note"></small></div>
+    <div class="stats" id="stats"></div>
+    <div class="panel-head ach-head"><h2>成就</h2><small id="ach-note"></small></div>
+    <div class="ach" id="ach"></div>
+  </section>
+
   <details class="panel rules">
     <summary>概率、规则与素材授权</summary>
     <div class="odds-table" id="odds-table"></div>
-    <p>每一抽都是独立的密码学无偏随机抽样，概率池总量 <code>10^18</code>。连续 9 次未达到史诗后触发概率保护：普通档降低 10 个百分点，史诗档提高 10 个百分点，直到抽出史诗或更高。每轮随机获得 1–50 点运气；累计 10 次单抽后该值翻倍，并在下一抽以对应百分比进入「双倍稀有率池」（非普通档权重乘二，普通档吸收差额），消耗后重新掷出基础运气。</p>
+    <p>每一抽都是独立的密码学无偏随机抽样，概率池总量 <code>10^18</code>。连续 9 次未达到史诗后触发概率保护：普通档让出 6.5 个百分点给史诗档，直到抽出史诗或更高。每轮随机获得 1–50 点运气；累计 10 次单抽后该值翻倍，并在下一抽以对应百分比进入「双倍稀有率池」（非普通档权重乘二，普通档吸收差额），消耗后重新掷出基础运气。</p>
+    <p><b>星潮</b>：每一抽有 6% 概率降临，持续 5 抽，期间所有非普通档权重 ×3（非普通档合计上限 90%，普通档始终保留至少 10%）。概率面板会实时显示当前实际概率。</p>
+    <p><b>变异</b>：抽到光环后独立判定是否携带变异，变异会把该卡的概率分母再乘一个倍数——棱镜 <code>1 in 4</code>、虚空 <code>1 in 10</code>、双生 <code>1 in 40</code>、虹彩 <code>1 in 200</code>、神铸 <code>1 in 1000</code>。变异光环有独立的色散 / 反相 / 对称 / 虹流 / 鎏金光效、专属音效与图鉴条目。</p>
     <p>四道深层光环的基础概率依次为星渊 <code>1 in 100,000,000</code>、永夜 <code>1 in 100,000,000,000</code>、寂灭 <code>1 in 100,000,000,000,000</code>、终焉 <code>1 in 1,000,000,000,000,000,000</code>。命中后以公平随机逐层加深，恰好第 n 层的概率再乘 <code>2⁻ⁿ</code>，层数无上限且每层独立计入图鉴。收藏只保存在当前浏览器。</p>
     <div id="credits"></div>
   </details>
@@ -94,12 +117,15 @@
     <div class="demo-row">
       <label>深层 <select id="lab-tier" aria-label="深层档位"></select></label>
       <label>层数 <input type="text" id="depth" inputmode="numeric" value="1" autocomplete="off"></label>
+      <label>变异 <select id="lab-mut" aria-label="变异"></select></label>
       <button type="button" id="btn-preview-hidden">试看深层演出</button>
+      <button type="button" id="btn-tide">召唤星潮</button>
       <small class="error" id="depth-error" role="status"></small>
     </div>
   </section>
 
   <footer class="footer"><span>星渊档案 · 实时光环观测</span><span>无付费 · 无账号 · 本机存档</span><button type="button" class="sigil" id="lab-toggle" aria-pressed="false" aria-label="观测台">✧</button></footer>
+  <div class="toast" id="toast" hidden></div>
   <div class="sr" role="status" aria-live="polite" id="live"></div>
 </div>
 

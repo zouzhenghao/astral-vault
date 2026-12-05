@@ -8,8 +8,9 @@ AV.engine = (function () {
     precision mediump float;
     uniform vec2 u_res, u_pointer;
     uniform vec3 u_color;
-    uniform float u_time, u_tier, u_variant, u_phase, u_burst;
+    uniform float u_time, u_tier, u_variant, u_phase, u_burst, u_mut;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    vec3 rainbow(float x){ return .5+.5*cos(6.28318*(x+vec3(0.,.33,.67))); }
     void main(){
       vec2 uv=gl_FragCoord.xy/u_res;
       vec2 p=(uv-vec2(.5,.52))*vec2(u_res.x/u_res.y,1.) - u_pointer*.035;
@@ -24,6 +25,11 @@ AV.engine = (function () {
       }
       vec3 col=u_color;
       if(tier>4.5) col=mix(vec3(.92,.42,.62),vec3(.45,.85,1.),.5+.5*sin(a*2.+t));
+      /* 变异：棱镜色散 / 虚空反相 / 双生对称 / 虹彩流动 / 神铸鎏金 */
+      float mut=u_mut;
+      if(mut>.5&&mut<1.5) col=mix(col,rainbow(a/6.28318*2.+t*.22),.62);
+      if(mut>3.5&&mut<4.5) col=rainbow(a/6.28318*3.+r*2.4-t*.34);
+      if(mut>4.5) col=mix(col,vec3(1.,.86,.42),.82);
       float boost=1.+max(tier-5.,0.)*.22;
       float core=(.155+tier*.004)*boost, ring=0., rings=3.+tier;
       for(int i=0;i<10;i++){
@@ -34,12 +40,15 @@ AV.engine = (function () {
       float rays=6.+tier*3.+mod(u_variant,4.);
       float ray=pow(.5+.5*cos(a*rays-t*.8),8.)*exp(-6.*r)*(.5+.5*sin(t*2.));
       float halo=exp(-7.*r)*(.20+.05*tier);
+      if(mut>2.5&&mut<3.5){ ray+=pow(.5+.5*cos(-a*rays*1.5+t*1.25),8.)*exp(-6.*r)*.75; ring*=1.55; }
+      if(mut>4.5){ halo+=exp(-9.*r)*.22; ray*=1.35; }
       float wave=0.;
       if(u_burst>=0. && u_burst<2.){ float wr=u_burst*.55; wave=exp(-70.*abs(r-wr))*(1.-u_burst/2.); }
       float horizon=0.;
       if(tier>4.5){ horizon=1.-smoothstep(.074,.084,r); ring+=exp(-120.*abs(r-.087))*.7; }
       if(tier>8.5){ float spokes=pow(.5+.5*cos(a*24.-t*1.6),16.)*exp(-4.*r)*.5;
         ray+=spokes; halo+=exp(-12.*r)*.25; }
+      if(mut>1.5&&mut<2.5){ horizon=max(horizon,1.-smoothstep(.098,.116,r)); halo*=.45; }
       float light=dust+halo+ring*1.15+ray*.7+wave*.9;
       light*=(u_phase>1.5?1.4:1.15)*boost;
       gl_FragColor=vec4(mix(col,vec3(.01,.01,.035),horizon),clamp(light+horizon*.92,0.,.96));
@@ -47,7 +56,7 @@ AV.engine = (function () {
 
   let glCanvas, fxCanvas, fx, gl, prog, U;
   let stage, visible = true, reduced = false, dirty = true;
-  const S = { tier:-1, variant:0, depth:0, glyph:'✧', color:[.7,.6,1], phase:0, burstAt:-1e9, px:0, py:0, tx:0, ty:0 };
+  const S = { tier:-1, variant:0, depth:0, mut:0, glyph:'✧', color:[.7,.6,1], phase:0, burstAt:-1e9, px:0, py:0, tx:0, ty:0 };
   let W=1, H=1, DPR=1;
 
   function hexToRgb(hex){
@@ -75,7 +84,7 @@ AV.engine = (function () {
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
       const loc=gl.getAttribLocation(prog,'pos');
       gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-      U=Object.fromEntries(['u_res','u_pointer','u_color','u_time','u_tier','u_variant','u_phase','u_burst']
+      U=Object.fromEntries(['u_res','u_pointer','u_color','u_time','u_tier','u_variant','u_phase','u_burst','u_mut']
         .map(n=>[n,gl.getUniformLocation(prog,n)]));
       glCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;});
       return true;
@@ -133,6 +142,42 @@ AV.engine = (function () {
       fx.fillStyle=`rgba(${cr},${cg},${cb},${alpha})`;
       fx.beginPath();fx.arc(x,y,1+(i%4)*.42,0,Math.PI*2);fx.fill();
     }
+    // 变异附加层
+    if(S.mut){
+      const [cr,cg,cb]=S.color.map(v=>Math.round(v*255));
+      fx.save();fx.translate(cx,cy);
+      if(S.mut===1){
+        for(let i=0;i<3;i++){
+          fx.beginPath();fx.arc(0,0,R*(1.12+i*.06),t*.7+i*2.1,t*.7+i*2.1+Math.PI*1.25);
+          fx.strokeStyle=`hsla(${(t*60+i*120)%360},95%,72%,.55)`;fx.lineWidth=2;fx.stroke();
+        }
+      }else if(S.mut===2){
+        const v=fx.createRadialGradient(0,0,R*.2,0,0,R*1.05);
+        v.addColorStop(0,'rgba(4,3,14,.9)');v.addColorStop(.82,'rgba(8,6,26,.55)');v.addColorStop(1,'rgba(0,0,0,0)');
+        fx.fillStyle=v;fx.beginPath();fx.arc(0,0,R*1.05,0,Math.PI*2);fx.fill();
+        fx.beginPath();fx.arc(0,0,R*(1.02+Math.sin(t*2)*.03),0,Math.PI*2);
+        fx.strokeStyle=`rgba(${cr},${cg},${cb},.75)`;fx.lineWidth=2.2;fx.stroke();
+      }else if(S.mut===3){
+        for(let i=0;i<4;i++){
+          fx.beginPath();fx.ellipse(0,0,R*(1.15+i*.26),R*(.42+i*.13),-t*.24+i*.78,0,Math.PI*2);
+          fx.strokeStyle=`rgba(${cr},${cg},${cb},${.42-i*.06})`;fx.lineWidth=1.6;fx.stroke();
+        }
+      }else if(S.mut===4){
+        for(let i=0;i<3;i++){
+          fx.beginPath();fx.arc(0,0,R*(1.2+i*.1),0,Math.PI*2);
+          fx.strokeStyle=`hsla(${(t*90+i*120)%360},100%,70%,.5)`;fx.lineWidth=2.4-i*.5;fx.stroke();
+        }
+      }else if(S.mut===5){
+        for(let i=0;i<26;i++){
+          const a=i*2.399+t*.5, rr=R*(1.02+((i*29)%11)/11*.9);
+          const len=R*.16*(.5+.5*Math.sin(t*3+i));
+          fx.beginPath();fx.moveTo(Math.cos(a)*rr,Math.sin(a)*rr*.66);
+          fx.lineTo(Math.cos(a)*(rr+len),Math.sin(a)*(rr+len)*.66);
+          fx.strokeStyle=`rgba(255,226,122,${.35+.4*(.5+.5*Math.sin(t*4+i*1.3))})`;fx.lineWidth=1.4;fx.stroke();
+        }
+      }
+      fx.restore();
+    }
     // 中心符号
     if(S.glyph){
       fx.save();fx.translate(cx,cy);fx.rotate(t*.22);
@@ -174,6 +219,7 @@ AV.engine = (function () {
       gl.uniform1f(U.u_variant,S.variant);
       gl.uniform1f(U.u_phase,S.phase);
       gl.uniform1f(U.u_burst,(now-S.burstAt)/1000);
+      gl.uniform1f(U.u_mut,S.mut);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     }
     drawFx(now/1000,fxCanvas.width/DPR,fxCanvas.height/DPR,true);
@@ -195,7 +241,7 @@ AV.engine = (function () {
     return ok;
   }
   function setAura(o){
-    S.tier=o.tier;S.variant=o.variant||0;S.depth=o.depth||0;
+    S.tier=o.tier;S.variant=o.variant||0;S.depth=o.depth||0;S.mut=o.mut||0;
     S.glyph=o.glyph||'';S.color=hexToRgb(o.color);dirty=true;
   }
   function setPhase(name){ S.phase={idle:0,roll:1,cut:2,reveal:3}[name]??0;dirty=true; }

@@ -19,7 +19,8 @@ const scoreSeconds = [30, 34, 40, 48, 58, 70, 84, 100, 118, 140];
 function playRevealScore(tier, playTone, seconds) {
   const score = revealScores[tier];
   if (!score) return;
-  const total = Math.max(scoreSeconds[tier] || 30, seconds || 0);
+  /* seconds > 0 时按传入时长演奏（自动观测的快速/极速模式会缩短），否则用该档完整时长（≥30 秒）。 */
+  const total = seconds > 0 ? seconds : (scoreSeconds[tier] || 30);
   const natural = 60 / score.bpm;
   const hz = n => 440 * 2 ** ((n - 69) / 12);
   const T = (n, delay, dur, gain, type, end, swell) => {

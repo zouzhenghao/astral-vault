@@ -99,15 +99,42 @@ AV.audio = (function () {
     tone(196,294,0,.3,.045,'sine',true);
     sfx('confirmation',.13,0);
   }
-  function reveal(tier,seconds){
+  function reveal(tier,seconds,mut=0){
     if(!on||!ctx)return;
     const names=['confirmation','shimmer','field','bell','impact','rift'];
     for(let i=0;i<=Math.min(tier,5);i++) sfx(names[i],.17,i*.055);
-    if(typeof playRevealScore==='function')
+    if(typeof playRevealScore==='function' && seconds>0)
       playRevealScore(tier,(hz,e,d,dur,g,type,swell)=>tone(hz,e,d,dur,g,type,swell,scoreBus),seconds);
     if(tier>=3) tone(83,45,.06,.5+tier*.08,.18,'triangle');
     if(tier>=4) tone(880,450,.35,.9,.08,'sine');
     if(tier>=4) cue(tier);
+    if(mut>0) mutation(mut);
+  }
+  /* 变异加冕：高音区琶音 + 闪烁，越稀有的变异层数越多 */
+  function mutation(mut){
+    if(!on||!ctx)return;
+    const base=523.25*(1+mut*.06);
+    const steps=[0,4,7,12,16,19,24].slice(0,3+mut);
+    steps.forEach((n,i)=>tone(base*2**(n/12),base*2**(n/12)*1.01,i*.07,.9+i*.12,.05+mut*.008,'sine',true));
+    sfx('shimmer',.14+mut*.03,.05);
+    if(mut>=3) sfx('bell',.16,.22);
+    if(mut>=5){ sfx('surge',.24,.3); tone(196,98,.3,1.6,.14,'triangle',true); }
+  }
+  /* 星潮：切换氛围曲目并叠加涌浪音 */
+  let tidePrev=-1;
+  function tide(active){
+    if(!on||!ctx)return;
+    if(active){
+      tidePrev=trackIndex;
+      sfx('surge',.3,0); tone(73,147,0,2.4,.16,'triangle',true);
+      [0,5,7,12].forEach((n,i)=>tone(196*2**(n/12),196*2**(n/12),.2+i*.14,1.6,.05,'sine',true));
+      setTrack(tidePrev===1?0:1);
+      status(`星潮 · ${music[trackIndex].title}`);
+    }else{
+      tone(147,73,0,1.8,.14,'triangle',true);
+      if(tidePrev>=0) setTrack(tidePrev);
+      tidePrev=-1;
+    }
   }
   /* 升格反转：每一阶都加一层鼓点、音区与主音，越翻越震撼 */
   function escalate(step,tier){
@@ -192,6 +219,6 @@ AV.audio = (function () {
     document.addEventListener('pointerdown', unlock, {passive:true});
     document.addEventListener('keydown', unlock);
   }
-  return {statusSink,enable,toggle,setTrack,setVolume,beatDelay,preRoll,reveal,escalate,cue,hiddenPhase,stopTransient,stopScore,stopAll,
+  return {statusSink,enable,toggle,setTrack,setVolume,beatDelay,preRoll,reveal,mutation,escalate,cue,hiddenPhase,tide,stopTransient,stopScore,stopAll,
     get on(){return on;}, get ready(){return !!ctx;}, get started(){return started;}};
 })();
