@@ -11,18 +11,36 @@ const photos = [
   ['heic1506a', '星系团碰撞暗物质图', 'NASA, ESA, D. Harvey, R. Massey, the Hubble SM4 ERO Team, ST-ECF, ESO, D. Coe, J. Merten, HST Frontier Fields, H. Ebeling, J.-P. Kneib and J. Richard'],
   ['heic1601a', 'Trumpler 14 星团', 'NASA, ESA, Jesús Maíz Apellániz (Centro de Astrobiología, CSIC-INTA, Spain)']
 ];
+/* 配乐：bed = 可切换的氛围背景曲；其余为各档揭晓时的高潮曲。
+   全部为 Kevin MacLeod (incompetech.com)，CC BY 4.0。beat 为踩拍间隔（秒）。 */
 const music = [
-  {title:'Floating Cities', id:'USUAN1600018', file:'Floating-Cities.mp3', beat:.5, offset:0},
-  {title:'Galactic Rap', id:'USUAN2300009', file:'Galactic-Rap.mp3', beat:.5, offset:0},
-  {title:'Inspired', id:'USUAN1600022', file:'Inspired.mp3', beat:.5, offset:0},
-  {title:'Martian Cowboy', id:'USUAN1100349', file:'Martian-Cowboy.mp3'},
-  {title:'Lost Frontier', id:'USUAN1300039', file:'Lost-Frontier.mp3'}
+  {title:'Floating Cities', id:'USUAN1600018', file:'Floating-Cities.mp3', beat:.5, bed:true},
+  {title:'Galactic Rap',    id:'USUAN2300009', file:'Galactic-Rap.mp3',    beat:.5, bed:true},
+  {title:'Lightless Dawn',  id:'USUAN1100655', file:'Lightless-Dawn.mp3',  beat:.6667, bed:true},
+  {title:'Inspired',        id:'USUAN1600022', file:'Inspired.mp3'},
+  {title:'Martian Cowboy',  id:'USUAN1100349', file:'Martian-Cowboy.mp3'},
+  {title:'Lost Frontier',   id:'USUAN1300039', file:'Lost-Frontier.mp3'},
+  {title:'Impact Prelude',  id:'USUAN1100617', file:'Impact-Prelude.mp3'},
+  {title:'Heroic Age',      id:'USUAN1100848', file:'Heroic-Age.mp3'},
+  {title:'Black Vortex',    id:'USUAN1300037', file:'Black-Vortex.mp3'}
 ];
+const bedTracks = music.map((m, i) => m.bed ? i : -1).filter(i => i >= 0);
 const mediaBase = 'media/';
 function photoFile(photo) { return `${mediaBase}${photo[0]}${photo[0]==='heic0910h'?'-thumb':''}.jpg`; }
 const attributionLicense = 'https://creativecommons.org/licenses/by/4.0/';
-const sampleNames = ['confirmation','shimmer','field','bell','impact','rift','surge','engine','collapse','echo'];
-const sampleFiles={confirmation:'doorOpen_000',shimmer:'laserSmall_002',field:'forceField_002',bell:'impactMetal_002',impact:'lowFrequency_explosion_001',rift:'explosionCrunch_003',surge:'spaceEngineLarge_001',engine:'engineCircular_003',collapse:'lowFrequency_explosion_000',echo:'computerNoise_001'};
+/* 29 个 CC0 采样（Kenney Sci-Fi Sounds），按用途命名。 */
+const sampleFiles = {
+  confirmation:'doorOpen_000', shimmer:'laserSmall_002', field:'forceField_002', bell:'impactMetal_002',
+  impact:'lowFrequency_explosion_001', rift:'explosionCrunch_003', surge:'spaceEngineLarge_001',
+  engine:'engineCircular_003', collapse:'lowFrequency_explosion_000', echo:'computerNoise_001',
+  laser:'laserLarge_001', zap:'laserRetro_002', blip:'computerNoise_000', data:'computerNoise_002',
+  glitch:'computerNoise_003', thruster:'thrusterFire_002', hatch:'doorClose_001', slam:'impactMetal_000',
+  clang:'impactMetal_004', boom:'explosionCrunch_000', boom2:'explosionCrunch_002',
+  rumble:'explosionCrunch_001', hum:'spaceEngineLow_002', hum2:'spaceEngine_003',
+  drone:'engineCircular_001', wall:'forceField_000', squelch:'slime_001', wind:'spaceEngineSmall_003',
+  tick:'laserSmall_000'
+};
+const sampleNames = Object.keys(sampleFiles);
 const soundSamples = new Map();
 const playingSamples = new Set();
 let samplesLoaded = false;
@@ -36,10 +54,11 @@ function loadSamples(audio) {
       .then(buffer => soundSamples.set(name,buffer)).catch(()=>{});
   }
 }
-function sample(audio, target, name, amount=.2, delay=0) {
+function sample(audio, target, name, amount=.2, delay=0, rate=1) {
   if (!soundSamples.has(name)) return;
   const source=audio.createBufferSource(), gain=audio.createGain();
   source.buffer=soundSamples.get(name);gain.gain.value=amount;
+  if (rate && rate !== 1) source.playbackRate.value = rate;
   source.connect(gain);gain.connect(target);
   playingSamples.add(source);
   source.onended=()=>{playingSamples.delete(source);source.disconnect();gain.disconnect();};

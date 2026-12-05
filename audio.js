@@ -1,16 +1,20 @@
 'use strict';
 /* 星渊档案 · 实时音频
-   背景乐走媒体时钟，揭晓踩拍；七档专属乐句、CC0 采样与授权高潮曲经压缩器混音。 */
+   背景乐走媒体时钟、揭晓踩拍；十档专属乐句、29 个 CC0 采样与六首授权高潮曲经压缩器混音。
+   另用 AnalyserNode 把实际频谱能量喂给画面，让光环随音乐呼吸。 */
 window.AV = window.AV || {};
 AV.audio = (function () {
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  let ctx, master, comp, bedBus, cueBus, fxBus, scoreBus, bedEl, bedSrc;
+  let ctx, master, comp, analyser, bedBus, cueBus, fxBus, scoreBus, bedEl, bedSrc;
   let cueEl, cueSrc, cueBufferSrc;
   const cueBuffers = new Map();
   const voices = [];
   const scoreVoices = [];
-  let on = true, started = false, trackIndex = 0, volume = .6;
-  let cuePlan = [[2,2],[3,2],[4,3]];
+  const freq = new Uint8Array(64);
+  const levelsOut = {bass:0, mid:0, high:0, rms:0};
+  let on = true, started = false, trackIndex = bedTracks[0], volume = .6;
+  /* 档位 → [配乐序号, 起始秒]；4 档起各有专属高潮曲，越稀有越激烈 */
+  const cuePlan = {4:[3,2], 5:[4,2], 6:[5,3], 7:[6,8], 8:[7,6], 9:[8,22]};
   const onStatus = [];
   function status(text){ for(const f of onStatus) try{f(text);}catch{} }
   function statusSink(fn){ onStatus.push(fn); }
@@ -22,7 +26,8 @@ AV.audio = (function () {
       master = ctx.createGain(); master.gain.value = .55*volume;
       comp = ctx.createDynamicsCompressor();
       comp.threshold.value=-14; comp.knee.value=10; comp.ratio.value=14;
-      master.connect(comp); comp.connect(ctx.destination);
+      analyser = ctx.createAnalyser(); analyser.fftSize = 128; analyser.smoothingTimeConstant = .78;
+      master.connect(comp); comp.connect(ctx.destination); comp.connect(analyser);
       bedBus=ctx.createGain(); bedBus.gain.value=.55; bedBus.connect(master);
       cueBus=ctx.createGain(); cueBus.gain.value=.7; cueBus.connect(master);
       fxBus=ctx.createGain(); fxBus.gain.value=.85; fxBus.connect(master);
@@ -32,21 +37,28 @@ AV.audio = (function () {
       cueEl=new Audio(); cueEl.preload='none';
       cueSrc=ctx.createMediaElementSource(cueEl); cueSrc.connect(cueBus);
       if(typeof loadSamples==='function') loadSamples(ctx);
-      preloadCues();
+      setTimeout(preloadCues, 1500);
     }
     if(ctx.state==='suspended') ctx.resume().catch(()=>{});
     return true;
   }
-  function preloadCues(){
-    if(location.protocol==='file:')return;
-    const ids=new Set(cuePlan.map(p=>p[0]));
-    for(const id of ids){
-      const p=fetch(mediaBase+music[id].file)
-        .then(r=>r.ok?r.arrayBuffer():Promise.reject())
-        .then(b=>ctx.decodeAudioData(b)).catch(()=>null);
+  /* 高潮曲按需解码；后台依次预载，避免一次性拉取过多 */
+  function cueBuffer(id){
+    if(!cueBuffers.has(id)){
+      const p = location.protocol==='file:' ? Promise.resolve(null)
+        : fetch(mediaBase+music[id].file)
+            .then(r=>r.ok?r.arrayBuffer():Promise.reject())
+            .then(b=>ctx.decodeAudioData(b)).catch(()=>null);
       cueBuffers.set(id,p);
     }
+    return cueBuffers.get(id);
   }
+  function preloadCues(){
+    if(!ctx||location.protocol==='file:')return;
+    const ids=[...new Set(Object.values(cuePlan).map(p=>p[0]))];
+    ids.reduce((chain,id)=>chain.then(()=>cueBuffer(id)),Promise.resolve());
+  }
+  function bpm(track){ return track.beat ? `${Math.round(60/track.beat)} BPM` : ''; }
   function setTrack(i){
     trackIndex=i;
     if(!bedEl)return;
@@ -54,18 +66,21 @@ AV.audio = (function () {
     bedEl.currentTime=0;
     if(on) playBed();
   }
+  function nextBed(dir=1){
+    const pos=bedTracks.indexOf(trackIndex);
+    setTrack(bedTracks[(pos+dir+bedTracks.length)%bedTracks.length]);
+  }
   function playBed(){
     if(!on||!bedEl)return;
     if(!bedEl.src) bedEl.src=mediaBase+music[trackIndex].file;
     bedEl.play().then(()=>{
       started=true;
-      status(`${music[trackIndex].title} · 120 BPM`);
+      status(`${music[trackIndex].title} · ${bpm(music[trackIndex])}`);
     }).catch(()=>status('点按「声音」开启音轨'));
   }
   function setVolume(v){
     volume=v;
     if(master) master.gain.setTargetAtTime(.55*v,ctx.currentTime,.05);
-    if(bedEl) bedEl.volume=1;
   }
   function beatDelay(){
     const track=music[trackIndex];
@@ -90,23 +105,89 @@ AV.audio = (function () {
     osc.onended=()=>{try{osc.disconnect();amp.disconnect();}catch{};
       const list=bus===scoreBus?scoreVoices:voices, i=list.indexOf(osc); if(i>=0)list.splice(i,1);};
   }
-  function sfx(name,amount=.22,delay=0){
+  function sfx(name,amount=.22,delay=0,rate=1){
     if(!on||!ctx)return;
-    if(typeof sample==='function') sample(ctx,fxBus,name,amount,delay);
+    if(typeof sample==='function') sample(ctx,fxBus,name,amount,delay,rate);
   }
+  /* 频谱能量（0–1），供画面做音频可视化 */
+  function levels(){
+    if(!analyser||!on){ levelsOut.bass=levelsOut.mid=levelsOut.high=levelsOut.rms=0; return levelsOut; }
+    analyser.getByteFrequencyData(freq);
+    let b=0,m=0,h=0;
+    for(let i=0;i<8;i++) b+=freq[i];
+    for(let i=8;i<28;i++) m+=freq[i];
+    for(let i=28;i<56;i++) h+=freq[i];
+    levelsOut.bass=b/(8*255); levelsOut.mid=m/(20*255); levelsOut.high=h/(28*255);
+    levelsOut.rms=(levelsOut.bass*.5+levelsOut.mid*.3+levelsOut.high*.2);
+    return levelsOut;
+  }
+
+  /* ---------- 界面与流程音效 ---------- */
+  function ui(kind){
+    if(!on||!ctx)return;
+    if(kind==='tick'){ sfx('tick',.06); return; }
+    if(kind==='press'){ sfx('blip',.12); tone(330,495,0,.12,.04,'sine'); return; }
+    if(kind==='deny'){ sfx('glitch',.1); tone(180,120,0,.18,.05,'square'); return; }
+    if(kind==='equip'){ sfx('hatch',.14); tone(392,784,.04,.3,.05,'triangle',true); sfx('shimmer',.1,.1); return; }
+    if(kind==='wish'){ sfx('bell',.14); [0,7,12].forEach((n,i)=>tone(523*2**(n/12),523*2**(n/12),i*.08,.7,.05,'sine',true)); return; }
+  }
+  /* 蓄力：揭晓前的上滑音，时长跟随踩拍延迟 */
+  function riser(seconds){
+    if(!on||!ctx||seconds<=0)return;
+    const d=Math.max(.18,Math.min(2,seconds));
+    tone(98,392,0,d,.07,'sawtooth',true);
+    tone(196,784,0,d,.05,'triangle',true);
+    sfx('wind',.1,0); sfx('data',.08,d*.5);
+  }
+  function dust(n=1){
+    if(!on||!ctx)return;
+    const count=Math.min(5,1+Math.floor(n/3));
+    for(let i=0;i<count;i++) tone(880*2**(i*2/12),880*2**(i*2/12)*1.02,i*.06,.22,.03,'sine');
+    sfx('tick',.07,0); if(n>=3) sfx('shimmer',.08,.05);
+  }
+  function combo(n){
+    if(!on||!ctx)return;
+    const step=Math.min(n,14);
+    tone(294*2**(step/12),294*2**(step/12),0,.3,.05,'triangle',true);
+    tone(588*2**(step/12),588*2**(step/12),.05,.26,.03,'sine',true);
+    if(step>=5) sfx('bell',.1,.04);
+  }
+  function bless(){
+    if(!on||!ctx)return;
+    [0,4,7,12,16].forEach((n,i)=>tone(392*2**(n/12),392*2**(n/12),i*.07,.8,.05,'sine',true));
+    sfx('shimmer',.16,0); sfx('bell',.16,.2); sfx('surge',.16,.35);
+  }
+  function milestone(){
+    if(!on||!ctx)return;
+    [0,7,12,19,24,31].forEach((n,i)=>tone(262*2**(n/12),262*2**(n/12),i*.09,1.2,.055,'triangle',true));
+    sfx('bell',.2,0); sfx('surge',.22,.3); sfx('rift',.16,.6);
+  }
+  function heat(v){
+    if(!on||!ctx)return;
+    tone(180+v*4,180+v*4,0,.14,.028,'sine');
+  }
+
   function preRoll(){
     if(!on||!ctx)return;
     tone(196,294,0,.3,.045,'sine',true);
     sfx('confirmation',.13,0);
   }
+  /* 揭晓：采样层数随档位递增，越稀有越密集 */
   function reveal(tier,seconds,mut=0){
     if(!on||!ctx)return;
     const names=['confirmation','shimmer','field','bell','impact','rift'];
     for(let i=0;i<=Math.min(tier,5);i++) sfx(names[i],.17,i*.055);
+    if(tier>=1) sfx('laser',.09,.02);
+    if(tier>=2) sfx('wall',.12,.08);
+    if(tier>=3){ sfx('boom',.18,.05); tone(83,45,.06,.5+tier*.08,.18,'triangle'); }
+    if(tier>=4){ sfx('rumble',.22,.02); sfx('clang',.14,.12); tone(880,450,.35,.9,.08,'sine'); }
+    if(tier>=5){ sfx('drone',.2,0); sfx('thruster',.16,.1); sfx('boom2',.2,.2); }
+    if(tier>=6){ sfx('hum',.22,0); sfx('zap',.14,.16); sfx('collapse',.24,.3); }
+    if(tier>=7){ sfx('hum2',.2,0); sfx('laser',.16,.4); }
+    if(tier>=8){ sfx('rift',.26,.1); sfx('slam',.22,.35); }
+    if(tier>=9){ sfx('surge',.3,0); [0,7,12,19].forEach((n,i)=>tone(130*2**(n/12),130*2**(n/12),.2+i*.12,2.4,.06,'triangle',true)); }
     if(typeof playRevealScore==='function' && seconds>0)
       playRevealScore(tier,(hz,e,d,dur,g,type,swell)=>tone(hz,e,d,dur,g,type,swell,scoreBus),seconds);
-    if(tier>=3) tone(83,45,.06,.5+tier*.08,.18,'triangle');
-    if(tier>=4) tone(880,450,.35,.9,.08,'sine');
     if(tier>=4) cue(tier);
     if(mut>0) mutation(mut);
   }
@@ -117,7 +198,9 @@ AV.audio = (function () {
     const steps=[0,4,7,12,16,19,24].slice(0,3+mut);
     steps.forEach((n,i)=>tone(base*2**(n/12),base*2**(n/12)*1.01,i*.07,.9+i*.12,.05+mut*.008,'sine',true));
     sfx('shimmer',.14+mut*.03,.05);
+    if(mut>=2) sfx('zap',.1,.12);
     if(mut>=3) sfx('bell',.16,.22);
+    if(mut>=4) sfx('clang',.14,.3);
     if(mut>=5){ sfx('surge',.24,.3); tone(196,98,.3,1.6,.14,'triangle',true); }
   }
   /* 星潮：切换氛围曲目并叠加涌浪音 */
@@ -126,12 +209,13 @@ AV.audio = (function () {
     if(!on||!ctx)return;
     if(active){
       tidePrev=trackIndex;
-      sfx('surge',.3,0); tone(73,147,0,2.4,.16,'triangle',true);
+      sfx('surge',.3,0); sfx('thruster',.2,.1); sfx('wind',.16,.2);
+      tone(73,147,0,2.4,.16,'triangle',true);
       [0,5,7,12].forEach((n,i)=>tone(196*2**(n/12),196*2**(n/12),.2+i*.14,1.6,.05,'sine',true));
-      setTrack(tidePrev===1?0:1);
+      nextBed(1);
       status(`星潮 · ${music[trackIndex].title}`);
     }else{
-      tone(147,73,0,1.8,.14,'triangle',true);
+      tone(147,73,0,1.8,.14,'triangle',true); sfx('hatch',.12,.1);
       if(tidePrev>=0) setTrack(tidePrev);
       tidePrev=-1;
     }
@@ -141,23 +225,26 @@ AV.audio = (function () {
     if(!on||!ctx)return;
     const gain=.06+step*.035;
     sfx(step%2?'shimmer':'field',.12+step*.03,0);
+    sfx(step%3===0?'laser':'zap',.08+step*.015,.02);
     tone(120+step*46,58+step*30,0,.42+gain*2,.13+step*.02,'triangle');
     [0,4,7,12].forEach((n,i)=>tone(392*2**(n/12)*(1+step*.09),392*2**(n/12),i*.035,.55,.035+step*.008,'sine',true));
     if(step>=2) sfx('impact',.12+step*.03,.04);
+    if(step>=3) sfx('boom',.12+step*.02,.08);
     if(step>=4) sfx('collapse',.2,.06);
+    if(step>=5) sfx('rumble',.18,.02);
     if(step>=6) { sfx('rift',.26); tone(49,29,0,1.5,.24,'triangle'); }
   }
   async function cue(tier){
     if(!on||!ctx)return;
-    const plan=cuePlan[Math.min(2,Math.max(0,tier-4))];
+    const plan=cuePlan[Math.min(9,Math.max(4,tier))];
     if(!plan)return;
     const [id,offset]=plan;
-    const buf=await cueBuffers.get(id);
+    const buf=await cueBuffer(id);
     if(!on)return;
     if(buf){
       stopCue();
       cueBufferSrc=ctx.createBufferSource();cueBufferSrc.buffer=buf;
-      cueBufferSrc.connect(cueBus);cueBufferSrc.start(0,offset);
+      cueBufferSrc.connect(cueBus);cueBufferSrc.start(0,Math.min(offset,Math.max(0,buf.duration-6)));
     }else{
       cueEl.src=mediaBase+music[id].file;
       try{cueEl.currentTime=offset;await cueEl.play();}catch{return;}
@@ -173,15 +260,16 @@ AV.audio = (function () {
   function hiddenPhase(phase,layer,tier=6){
     if(!on||!ctx)return;
     const gain=1+(tier-6)*.16;
-    if(phase===1){sfx('engine',.2*gain);tone(48,93,0,2,.2*gain,'triangle',true);tone(190,77,.17,1.7,.12*gain,'sine',true);return;}
-    if(phase===2){sfx('rift',.28*gain);sfx('collapse',.2*gain,.1);tone(145,34,0,1.4,.24*gain,'triangle');[541,807,1223,1847].forEach((h,i)=>tone(h,h*.63,i*.07,.47,.06*gain,'triangle'));return;}
-    if(phase===3){sfx('surge',.3*gain);for(let i=0;i<9;i++)tone(90+i*55,245+i*117,i*.14,.73,.09*gain,'triangle',true);return;}
-    if(phase===4){[130.81,196,261.63,329.63,392,523.25,659.25,783.99].forEach((h,i)=>tone(h,h,i*.12,2.85-i*.12,.11*gain,'sine'));tone(72,30,0,1.8,.26*gain,'triangle');return;}
+    if(phase===1){sfx('engine',.2*gain);sfx('wind',.14*gain);tone(48,93,0,2,.2*gain,'triangle',true);tone(190,77,.17,1.7,.12*gain,'sine',true);return;}
+    if(phase===2){sfx('rift',.28*gain);sfx('collapse',.2*gain,.1);sfx('slam',.16*gain,.2);tone(145,34,0,1.4,.24*gain,'triangle');[541,807,1223,1847].forEach((h,i)=>tone(h,h*.63,i*.07,.47,.06*gain,'triangle'));return;}
+    if(phase===3){sfx('surge',.3*gain);sfx('thruster',.2*gain,.1);for(let i=0;i<9;i++)tone(90+i*55,245+i*117,i*.14,.73,.09*gain,'triangle',true);return;}
+    if(phase===4){sfx('boom2',.24*gain);[130.81,196,261.63,329.63,392,523.25,659.25,783.99].forEach((h,i)=>tone(h,h,i*.12,2.85-i*.12,.11*gain,'sine'));tone(72,30,0,1.8,.26*gain,'triangle');return;}
     const oct=1+Number((layer||0n)%7n)*.13;
     [174,261,348,522,696,1044].forEach((h,i)=>tone(h*oct,h*oct,i*.09,.86+i*.08,.075*gain,'sine'));
+    sfx('shimmer',.14*gain); sfx('laser',.1*gain,.05);
     if(tier>=7) [233,349,466,698].forEach((h,i)=>tone(h*oct,h*oct*1.5,i*.06,1.1,.05*gain,'triangle',true));
-    if(tier>=8) tone(58,26,0,1.8,.22*gain,'triangle');
-    if(tier>=9) [0,7,12,19,24].forEach((n,i)=>tone(523*2**(n/12),523*2**(n/12),i*.11,2.2,.04*gain,'sine',true));
+    if(tier>=8){ tone(58,26,0,1.8,.22*gain,'triangle'); sfx('rumble',.2*gain); }
+    if(tier>=9){ [0,7,12,19,24].forEach((n,i)=>tone(523*2**(n/12),523*2**(n/12),i*.11,2.2,.04*gain,'sine',true)); sfx('boom',.22*gain); }
     tone(88,41,0,.7,.16*gain,'triangle');
   }
   function stopTransient(){
@@ -219,6 +307,8 @@ AV.audio = (function () {
     document.addEventListener('pointerdown', unlock, {passive:true});
     document.addEventListener('keydown', unlock);
   }
-  return {statusSink,enable,toggle,setTrack,setVolume,beatDelay,preRoll,reveal,mutation,escalate,cue,hiddenPhase,tide,stopTransient,stopScore,stopAll,
-    get on(){return on;}, get ready(){return !!ctx;}, get started(){return started;}};
+  return {statusSink,enable,toggle,setTrack,nextBed,setVolume,beatDelay,levels,ui,riser,dust,combo,bless,milestone,heat,
+    preRoll,reveal,mutation,escalate,cue,hiddenPhase,tide,stopTransient,stopScore,stopAll,
+    get on(){return on;}, get ready(){return !!ctx;}, get started(){return started;},
+    get track(){return trackIndex;}};
 })();

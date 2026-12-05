@@ -29,6 +29,25 @@ const MUTATIONS = [
 ];
 const MUT_TOTAL = 100000;
 const MUT_DEN = MUTATIONS.map(m => m.den);
+/* 星尘：每抽按档位获得，首次发现 ×3，变异、热度、愿望单再加成。 */
+const DUST_BY_TIER = [2, 5, 14, 40, 140, 520, 2600, 14000, 90000, 600000];
+const MUT_DUST = [1, 2, 3, 5, 9, 16];
+const MILESTONES = [[10, 300], [50, 1200], [100, 3000], [250, 9000], [500, 22000],
+  [1000, 60000], [2500, 180000], [5000, 500000], [10000, 1500000]];
+/* 祝福：星尘升级，永久改变概率与收益。 */
+const BLESSINGS = [
+  {id:'luck', name:'幸运底座', desc:'随机运气的下限提高', per:'每级下限 +4', base:60},
+  {id:'tide', name:'星潮感召', desc:'星潮降临的概率提高', per:'每级 +1%', base:80},
+  {id:'rare', name:'稀有共鸣', desc:'史诗及以上档位权重提高', per:'每级 +6%', base:120},
+  {id:'dust', name:'星尘富集', desc:'每抽获得的星尘提高', per:'每级 +25%', base:50}
+];
+const BLESS_MAX = 5;
+function blessCost(b, lv) { return Math.round(b.base * 2.2 ** lv); }
+const BLESS = {luck:0, tide:0, rare:0, dust:0};
+function luckFloor() { return 1 + 4 * BLESS.luck; }
+function tideChance() { return 6 + BLESS.tide; }
+function dustMult() { return 1 + .25 * BLESS.dust; }
+function heatMult() { return 1 + state.heat / 50; }
 
 /* ---------- 无偏随机 ---------- */
 const word = new Uint32Array(1);
@@ -51,7 +70,7 @@ function randomBig(max) {
   } while (v >= limit);
   return v % max;
 }
-function rollLuck() { return 1 + randomInt(50); }
+function rollLuck() { const f = luckFloor(); return f + randomInt(50 - f + 1); }
 function rollMutation() {
   let t = randomInt(MUT_TOTAL);
   for (let i = 0; i < MUTATIONS.length; i++) { t -= MUTATIONS[i].weight; if (t < 0) return i; }
@@ -64,6 +83,11 @@ function rollMutation() {
 const RARE_CAP = SCALE * 90n / 100n;
 function poolWeights(protect, doubled, tide) {
   const w = tiers.map(t => t.weight);
+  /* 祝福「稀有共鸣」：史诗及以上权重按百分比放大 */
+  if (BLESS.rare) {
+    const k = BigInt(100 + 6 * BLESS.rare);
+    for (let i = 3; i < w.length; i++) w[i] = w[i] * k / 100n;
+  }
   if (protect) { w[0] -= SHIFT; w[3] += SHIFT; }
   const boost = (doubled ? 2n : 1n) * (tide ? TIDE_MULT : 1n);
   let sum = 0n;
@@ -76,9 +100,9 @@ function poolWeights(protect, doubled, tide) {
   w[0] = SCALE - sum;
   return w;
 }
-function effectiveWeight(i, protect, luckValue, tide) {
+function effectiveNumDen(i, protect, luckValue, tide) {
   const a = poolWeights(protect, false, tide)[i], b = poolWeights(protect, true, tide)[i];
-  return (a * BigInt(100 - luckValue) + b * BigInt(luckValue)) / 100n;
+  return [a * BigInt(100 - luckValue) + b * BigInt(luckValue), 100n * SCALE];
 }
 function makeCard(tier, variant, mut = 0) {
   const depth = tier >= 6 ? BigInt(variant) : 0n;
@@ -104,33 +128,34 @@ function drawCard(streak, luckValue, tide) {
 }
 function nextStreak(streak, card) { return card.tier >= 3 ? 0 : Math.min(9, streak + 1); }
 
-/* 精确分数式：1 in N + 百分比。weight 为该档整档权重（BigInt）；传 card 则算具体卡/层/变异。 */
-function oddsParts(weight, card) {
+/* 精确整数分数：num/den 约分后输出「A in B」，全程不出现小数点。
+   传 card 时再乘上该卡名下的变体数、深层层数与变异倍数。 */
+function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
+function oddsParts(num, den, card) {
   const tier = card ? card.tier : 0;
   const depth = card?.depth || 0n;
   const variants = card && tier < 6 ? BigInt(tiers[tier].names.length) : 1n;
   const mutDen = card ? MUT_DEN[card.mut] : 1n;
-  const w = typeof weight === 'bigint' ? weight : BigInt(Math.max(1, Math.round(weight)));
-  const numerator = w * 100n;
-  const D = 100n * SCALE * variants * (1n << depth) * mutDen;
-  let phrase, pct;
-  if (depth > 60n) {
-    phrase = `约 1 in 10^${(D / numerator).toString().length - 1}`;
-    const log10 = Math.log10(Number(w)) - Math.log10(Number(SCALE)) - Number(depth) * Math.log10(2)
-      - Math.log10(Number(variants)) - Math.log10(Number(mutDen));
-    pct = `${Math.pow(10, log10 + 2).toExponential(3)}%`;
-  } else {
-    if (D % numerator === 0n) phrase = `1 in ${(D / numerator).toLocaleString('en-US')}`;
-    else {
-      const q = D / numerator;
-      phrase = q < 100n
-        ? `约 1 in ${(Number(D) / Number(numerator)).toLocaleString('en-US', {maximumFractionDigits:2})}`
-        : `约 1 in ${((D + numerator / 2n) / numerator).toLocaleString('en-US')}`;
-    }
-    const p = Number(numerator) / Number(D);
-    pct = p >= 1e-9 ? `${(p * 100).toFixed(8).replace(/\.?0+$/, '')}%` : `${(p * 100).toExponential(3)}%`;
+  let n = typeof num === 'bigint' ? num : BigInt(Math.max(1, Math.round(num)));
+  let d = (typeof den === 'bigint' ? den : BigInt(den)) * variants * (1n << depth) * mutDen;
+  const g = gcd(n, d) || 1n;
+  n /= g; d /= g;
+  const digits = d.toString().length;
+  /* 分母超过 24 位时改用 10 的整数次幂；分子很大时改用「约 1 in N」，两者都保持整数 */
+  const phrase = digits > 24
+    ? `约 1 in 10^${digits - 1}`
+    : n > 999n
+      ? `约 1 in ${((d + n / 2n) / n).toLocaleString('en-US')}`
+      : `${n.toLocaleString('en-US')} in ${d.toLocaleString('en-US')}`;
+  const share = Number(n) / Number(d);
+  return {phrase, line:phrase, share, n, d};
+}
+function tierOdds(i, card, protect = false, luckValue = 0, tide = false) {
+  if (protect || luckValue || tide) {
+    const [n, d] = effectiveNumDen(i, protect, luckValue, tide);
+    return oddsParts(n, d, card);
   }
-  return {phrase, pct, line:`${phrase} · ${pct}`};
+  return oddsParts(tiers[i].weight, SCALE, card);
 }
 
 /* ---------- 存档 ---------- */
@@ -159,15 +184,26 @@ function load() {
       autoSpeed:Number.isInteger(s.autoSpeed) && s.autoSpeed >= 0 && s.autoSpeed <= 2 ? s.autoSpeed : 0,
       autoRolls:natural(s.autoRolls),
       tide:Math.min(5, natural(s.tide)),
-      tides:natural(s.tides)
+      tides:natural(s.tides),
+      dust:natural(s.dust),
+      heat:Math.min(100, natural(s.heat)),
+      milestone:Math.min(MILESTONES.length, natural(s.milestone)),
+      wish:Number.isInteger(s.wish) && s.wish >= -1 && s.wish <= 9 ? s.wish : -1,
+      bless:Object.fromEntries(BLESSINGS.map(b => [b.id, Math.min(BLESS_MAX, natural(s.bless?.[b.id]))])),
+      history:Array.isArray(s.history)
+        ? s.history.filter(h => h && CARD_ID.test(h.id) && typeof h.odds === 'string').slice(0, 40)
+        : []
     };
   } catch {
     return {counts:{}, ach:{}, total:0, streak:0, luckProgress:0, luckBase:rollLuck(), luckReady:false,
       reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, equipped:null, filter:-1, lab:false,
-      auto:false, autoTarget:2, autoSpeed:0, autoRolls:0, tide:0, tides:0};
+      auto:false, autoTarget:2, autoSpeed:0, autoRolls:0, tide:0, tides:0,
+      dust:0, heat:0, milestone:0, wish:-1, bless:{luck:0, tide:0, rare:0, dust:0}, history:[]};
   }
 }
 const state = load();
+function applyBlessings() { for (const b of BLESSINGS) BLESS[b.id] = state.bless[b.id] || 0; }
+applyBlessings();
 function save() {
   try { localStorage.setItem(SAVE, JSON.stringify(state)); }
   catch { $('live').textContent = '浏览器存储不可用，本次结果仅在当前页面保留'; }
@@ -213,10 +249,12 @@ function equip(card) {
   const t = tiers[card.tier];
   stage.style.setProperty('--aura', t.color);
   AV.engine.setAura(auraOf(card));
+  AV.engine.burst(card.tier);
+  AV.audio.ui('equip');
   setStagePhoto(card.tier);
   plateRank.textContent = card.mut ? `${t.rank} · ${MUTATIONS[card.mut].rank}` : t.rank;
   plateName.textContent = card.title;
-  plateOdds.textContent = `基础 ${oddsParts(t.weight, card).phrase} · 已装备`;
+  plateOdds.textContent = `基础 ${tierOdds(card.tier, card).phrase} · 已装备`;
   renderCollection();
 }
 function renderHUD() {
@@ -230,13 +268,16 @@ function renderHUD() {
   $('bar-pity').style.width = `${state.streak / 9 * 100}%`;
   $('hud-tide').textContent = state.tide > 0 ? `×3 · 剩 ${state.tide} 抽` : '未降临';
   $('bar-tide').style.width = state.tide > 0 ? `${state.tide / 5 * 100}%` : '0%';
+  $('hud-heat').textContent = `${Math.round(heatMult() * 100)}%`;
+  $('bar-heat').style.width = `${state.heat}%`;
+  $('hud-dust').textContent = state.dust.toLocaleString('en-US');
   $('stat-rolls').textContent = state.total.toLocaleString('zh-CN');
   $('stat-found').textContent = Object.keys(state.counts).length.toLocaleString('zh-CN');
 }
 function renderOddsTable() {
   const protect = state.streak >= 9, luck = state.luckReady ? state.luckBase * 2 : 0, tide = state.tide > 0;
   oddsTable.replaceChildren(...tiers.map((t, i) => {
-    const o = oddsParts(effectiveWeight(i, protect, luck, tide), null);
+    const o = tierOdds(i, null, protect, luck, tide);
     const row = document.createElement('div'); row.className = 'odd-row';
     row.style.setProperty('--tier', t.color);
     const dot = document.createElement('span'); dot.className = 'dot';
@@ -244,8 +285,10 @@ function renderOddsTable() {
     const b = document.createElement('b'); b.textContent = `${t.name} · ${t.cn}`;
     const sm = document.createElement('small'); sm.textContent = i >= 6 ? `整档 ${o.phrase}` : o.phrase;
     txt.append(b, sm);
-    const pct = document.createElement('span'); pct.className = 'pct'; pct.textContent = o.pct;
-    row.append(dot, txt, pct); return row;
+    const bar = document.createElement('span'); bar.className = 'share';
+    const fill = document.createElement('i'); fill.style.width = `${Math.max(1.2, Math.min(100, o.share * 100))}%`;
+    bar.append(fill); bar.title = o.phrase;
+    row.append(dot, txt, bar); return row;
   }));
 }
 function tile(card) {
@@ -269,7 +312,7 @@ function tile(card) {
   }
   const name = document.createElement('b'); name.textContent = found ? card.title : '未发现'; el.append(name);
   const odds = document.createElement('div'); odds.className = 'odds';
-  odds.textContent = oddsParts(t.weight, card).phrase; el.append(odds);
+  odds.textContent = tierOdds(card.tier, card).phrase; el.append(odds);
   const cnt = document.createElement('div'); cnt.className = 'count';
   cnt.textContent = found ? `拥有 ×${count}` : '—'; el.append(cnt);
   if (found) {
@@ -351,14 +394,68 @@ function applyReduced() {
   $('btn-motion').textContent = state.reduced ? '已减少动态' : '减少动态';
   AV.engine.setReduced(state.reduced);
 }
-function renderAuto() {
-  const b = $('btn-auto');
+function renderAuto() {  const b = $('btn-auto');
   b.textContent = state.auto ? '自动观测：开' : '自动观测：关';
   b.setAttribute('aria-pressed', String(state.auto));
   $('auto-target').value = String(state.autoTarget);
   $('auto-speed').value = String(state.autoSpeed);
   const goal = state.autoTarget < 0 ? '任意档位' : `${tiers[state.autoTarget].name}及以上`;
   $('auto-note').textContent = state.auto ? `目标 ${goal} · 已自动 ${state.autoRolls} 抽` : `已自动 ${state.autoRolls} 抽`;
+}
+
+/* ---------- 星尘、祝福、愿望单、记录 ---------- */
+function renderBless() {
+  $('dust-note').textContent = `星尘 ${state.dust.toLocaleString('en-US')} · 热度 ${Math.round(heatMult() * 100)}%`;
+  $('bless').replaceChildren(...BLESSINGS.map(b => {
+    const lv = state.bless[b.id] || 0, maxed = lv >= BLESS_MAX, cost = blessCost(b, lv);
+    const card = document.createElement('div'); card.className = 'bless-card';
+    const name = document.createElement('b'); name.textContent = `${b.name} · Lv ${lv}`;
+    const desc = document.createElement('small'); desc.textContent = `${b.desc} · ${b.per}`;
+    const bar = document.createElement('div'); bar.className = 'lv';
+    for (let i = 0; i < BLESS_MAX; i++) { const seg = document.createElement('i'); if (i < lv) seg.className = 'on'; bar.append(seg); }
+    const btn = document.createElement('button'); btn.type = 'button';
+    btn.textContent = maxed ? '已满级' : `升级 · ${cost.toLocaleString('en-US')} 星尘`;
+    btn.disabled = maxed || state.dust < cost;
+    btn.addEventListener('click', () => buyBless(b));
+    card.append(name, desc, bar, btn); return card;
+  }));
+  const wish = $('wish');
+  wish.value = String(state.wish);
+  $('wish-note').textContent = state.wish < 0
+    ? '未设置：命中任意档位都不触发额外奖励'
+    : `抽到「${tiers[state.wish].name}」及以上时，星尘收益 ×2 并触发专属提示`;
+}
+function buyBless(b) {
+  const lv = state.bless[b.id] || 0;
+  if (lv >= BLESS_MAX) return;
+  const cost = blessCost(b, lv);
+  if (state.dust < cost) { AV.audio.ui('deny'); toast('星尘不足'); return; }
+  state.dust -= cost; state.bless[b.id] = lv + 1;
+  applyBlessings(); save();
+  AV.audio.bless(); toast(`祝福升级 · ${b.name} Lv ${lv + 1}`);
+  renderBless(); renderHUD(); renderOddsTable();
+}
+function renderHistory() {
+  const list = state.history;
+  $('history-note').textContent = list.length ? `最近 ${list.length} 次观测` : '尚无记录';
+  if (!list.length) {
+    const empty = document.createElement('div'); empty.className = 'hist-empty'; empty.textContent = '每一次观测都会记录在这里';
+    $('history').replaceChildren(empty); return;
+  }
+  $('history').replaceChildren(...list.map(h => {
+    const c = parseCard(h.id), t = tiers[c.tier];
+    const row = document.createElement('div'); row.className = 'hist-row';
+    row.style.setProperty('--tier', t.color);
+    const dot = document.createElement('span'); dot.className = 'dot';
+    const name = document.createElement('b'); name.textContent = c.title;
+    const dust = document.createElement('span'); dust.className = 'dust'; dust.textContent = `+${h.dust || 0}`;
+    const odds = document.createElement('span'); odds.className = 'odds'; odds.textContent = h.odds;
+    row.append(dot, name, dust, odds); return row;
+  }));
+}
+function pushHistory(card, odds, dust) {
+  state.history.unshift({id:card.id, odds:odds.phrase, dust});
+  if (state.history.length > 40) state.history.length = 40;
 }
 
 /* ---------- 统计与成就 ---------- */
@@ -411,7 +508,7 @@ function statRow(label, color, count, total, note) {
 function renderProgress() {
   const st = computeStats(), total = Math.max(1, state.total);
   $('stats-note').textContent = st.best
-    ? `最稀有记录 · ${st.best.title} · ${oddsParts(tiers[st.best.tier].weight, st.best).phrase}`
+    ? `最稀有记录 · ${st.best.title} · ${tierOdds(st.best.tier, st.best).phrase}`
     : '尚无记录';
   const rows = tiers.map((t, i) => statRow(t.name, t.color, st.tierCount[i], total));
   for (let i = 1; i < MUTATIONS.length; i++) {
@@ -458,7 +555,7 @@ function endTide() {
 }
 
 /* ---------- 演出 ---------- */
-let active = null, frame = 0, autoTimer = 0;
+let active = null, frame = 0, autoTimer = 0, lastHover = null;
 function hiddenPhase(t, tier) {
   const times = tiers[tier].times, base = tiers[tier].seconds;
   if (t >= base) return times.length;
@@ -516,7 +613,7 @@ function showEscalation(step, total) {
   cutSymbol.classList.remove('flash'); void cutSymbol.offsetWidth; cutSymbol.classList.add('flash');
   cutTrack.textContent = `信号不稳定 · 继续观测`;
   AV.engine.setAura({tier:step, variant:step, mut:0, glyph:shown.glyph, color:shown.color});
-  AV.engine.burst(); AV.audio.escalate(total - step - 1, card.tier);
+  AV.engine.burst(step); AV.audio.escalate(total - step - 1, card.tier);
   $('live').textContent = `信号升至 ${shown.rank}，继续放大…`;
 }
 function startCutscene() {
@@ -537,12 +634,12 @@ function startCutscene() {
   cutscene.dataset.tier = String(card.tier);
   cutscene.dataset.mut = String(card.mut);
   showMut(card.mut);
-  cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} · ${odds.pct} · 主题曲 ${t.score}`;
+  cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} ${odds.phrase} · 主题曲 ${t.score}`;
   beam.hidden = t.cut < 2; announce.hidden = t.cut < 2;
   if (ladder.length) showEscalation(ladder[0], ladder.length);
   else {
     if (t.cut >= 2) announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
-    AV.engine.burst(); impact(card.tier);
+    AV.engine.burst(card.tier); impact(card.tier);
   }
   AV.audio.reveal(card.tier, scoreTime(card.tier, mode), card.mut);
 }
@@ -558,17 +655,21 @@ function settleReveal() {
   showMut(card.mut);
   cutSymbol.textContent = t.glyph;
   cutSymbol.classList.remove('flash'); void cutSymbol.offsetWidth; cutSymbol.classList.add('flash');
-  cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} · ${odds.pct} · 主题曲 ${t.score}`;
+  cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} ${odds.phrase} · 主题曲 ${t.score}`;
   AV.engine.setAura(auraOf(card));
-  AV.engine.burst(); impact(card.tier);
+  AV.engine.burst(card.tier); impact(card.tier);
   if (t.cut >= 2) announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
   $('live').textContent = `信号锁定：${t.rank} · ${card.title}`;
 }
 function animate(now) {
   if (!active) return;
-  if (now < active.started) { frame = requestAnimationFrame(animate); return; }
+  if (now < active.started) {
+    /* 蓄力：光环随踩拍延迟向中心汇聚 */
+    if (active.delay > 0) AV.engine.setCharge(Math.min(1, 1 - (active.started - now) / (active.delay * 1000)));
+    frame = requestAnimationFrame(animate); return;
+  }
   const t = Math.max(0, (now - active.started) / 1000), card = active.card, tier = tiers[card.tier];
-  if (!active.revealing) { active.revealing = true; startCutscene(); }
+  if (!active.revealing) { active.revealing = true; AV.engine.setCharge(0); startCutscene(); }
   /* 升格反转：每 0.55 秒翻一阶，"以为普通，其实越来越稀有" */
   if (active.ladder?.length && !active.settled) {
     const step = active.mode === 2 ? .12 : active.mode === 1 ? .24 : .55;
@@ -587,9 +688,9 @@ function animate(now) {
       cutTrack.textContent = deepest
         ? `深层回响 · ${extra} / ${card.depth} · 专属曲 ${tier.score}`
         : `${tier.chapters[ph]} · 专属曲 ${tier.score}`;
-      if (ph >= tier.chapters.length - 1 && !active.cueStarted) { active.cueStarted = true; AV.engine.burst(); }
+      if (ph >= tier.chapters.length - 1 && !active.cueStarted) { active.cueStarted = true; AV.engine.burst(card.tier); }
       AV.audio.hiddenPhase(ph, extra, card.tier);
-      if (deepest) AV.engine.burst();
+      if (deepest) AV.engine.burst(card.tier);
     }
   }
   if ((state.reduced && t >= .28) || t >= runTime(card, active.mode)) { finish(); return; }
@@ -601,6 +702,7 @@ function finish() {
   AV.audio.stopTransient();
   const {card, demo, odds, mode} = active; active = null;
   cutscene.hidden = true; beam.hidden = true;
+  AV.engine.setCharge(0);
   stage.dataset.phase = 'reveal'; AV.engine.setPhase('reveal');
   busy(false);
   if (!demo) { equip(card); renderRecent(card, odds); }
@@ -623,9 +725,10 @@ function finish() {
 }
 function perform(card, demo, odds, delay, mode = 0) {
   if (active) return;
-  active = {card, demo, odds, mode, started:performance.now() + (delay || 0) * 1000,
+  active = {card, demo, odds, mode, delay:delay || 0, started:performance.now() + (delay || 0) * 1000,
     revealing:false, settled:false, escIndex:0, ladder:[], phase:-1, extra:0n, cueStarted:false};
   stage.dataset.phase = 'roll'; AV.engine.setPhase('roll');
+  AV.engine.setCharge(delay ? .15 : 0);
   busy(true);
   plateRank.textContent = 'SIGNAL'; plateName.textContent = '正在解析光谱';
   plateOdds.textContent = '等待下一拍…';
@@ -635,7 +738,7 @@ function drawOnce() {
   if (active) return;
   AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
-  if (state.tide === 0 && randomInt(100) < 6) startTide();
+  if (state.tide === 0 && randomInt(100) < tideChance()) startTide();
   const tide = state.tide > 0;
   const luckValue = state.luckReady ? state.luckBase * 2 : 0;
   let card;
@@ -646,25 +749,43 @@ function drawOnce() {
     plateOdds.textContent = '此浏览器无法读取随机数，请使用现代浏览器';
     return;
   }
-  const odds = oddsParts(effectiveWeight(card.tier, state.streak >= 9, luckValue, tide), card);
+  const odds = tierOdds(card.tier, card, state.streak >= 9, luckValue, tide);
+  const isNew = !state.counts[card.id];
   state.counts[card.id] = (state.counts[card.id] || 0) + 1;
   state.total += 1;
   if (state.auto) state.autoRolls += 1;
   state.streak = nextStreak(state.streak, card);
   state.luckProgress = (state.luckProgress + 1) % 10;
   state.luckReady = state.luckProgress === 0;
-  save(); renderHUD(); renderOddsTable(); renderCollection(); renderAuto();
+  /* 星尘收益：档位 × 变异 × 首次发现 × 祝福 × 热度 × 愿望单 */
+  const wishHit = state.wish >= 0 && card.tier >= state.wish;
+  const dust = Math.round(DUST_BY_TIER[card.tier] * MUT_DUST[card.mut] * (isNew ? 3 : 1)
+    * dustMult() * heatMult() * (wishHit ? 2 : 1));
+  state.dust += dust;
+  const heatBefore = state.heat;
+  state.heat = Math.min(100, state.heat + 6);
+  pushHistory(card, odds, dust);
+  save(); renderHUD(); renderOddsTable(); renderCollection(); renderAuto(); renderBless(); renderHistory();
   checkAchievements();
-  AV.audio.preRoll();
+  AV.audio.preRoll(); AV.audio.dust(Math.min(9, card.tier));
+  if (Math.floor(state.heat / 20) > Math.floor(heatBefore / 20)) AV.audio.combo(Math.floor(state.heat / 20) * 2);
+  if (wishHit) { AV.audio.ui('wish'); toast(`愿望达成 · ${card.title} · 星尘 ×2`); }
+  while (state.milestone < MILESTONES.length && state.total >= MILESTONES[state.milestone][0]) {
+    const [n, reward] = MILESTONES[state.milestone];
+    state.dust += reward; state.milestone += 1;
+    setTimeout(() => { AV.audio.milestone(); toast(`里程碑 · 累计 ${n} 抽 · 奖励 ${reward.toLocaleString('en-US')} 星尘`); renderBless(); renderHUD(); }, 900);
+  }
   const mode = state.auto ? state.autoSpeed : 0;
-  perform(card, false, odds, (state.reduced || mode === 2) ? 0 : AV.audio.beatDelay(), mode);
+  const delay = (state.reduced || mode === 2) ? 0 : AV.audio.beatDelay();
+  AV.audio.riser(delay);
+  perform(card, false, odds, delay, mode);
 }
 function preview(card) {
   if (active) return;
   AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
   stage.scrollIntoView({block:'center', behavior:state.reduced ? 'instant' : 'smooth'});
-  perform(card, true, oddsParts(tiers[card.tier].weight, card), 0, 0);
+  perform(card, true, tierOdds(card.tier, card), 0, 0);
 }
 function setAuto(v) {
   state.auto = v; save(); renderAuto();
@@ -676,7 +797,23 @@ function setAuto(v) {
 }
 
 /* ---------- 事件 ---------- */
-btnRoll.addEventListener('click', drawOnce);
+btnRoll.addEventListener('click', () => { AV.audio.ui('press'); drawOnce(); });
+$('wish').addEventListener('change', e => {
+  state.wish = Number(e.target.value); save(); renderBless();
+  if (state.wish >= 0) { AV.audio.ui('wish'); toast(`愿望单已设为「${tiers[state.wish].name}」及以上`); }
+});
+/* 观测热度：停止抽取后缓慢回落 */
+setInterval(() => {
+  if (active || state.heat <= 0) return;
+  state.heat = Math.max(0, state.heat - 4);
+  renderHUD(); renderBless();
+}, 1500);
+/* 按钮悬停与点击的细微音效 */
+document.addEventListener('pointerover', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (b && b !== lastHover) { lastHover = b; AV.audio.ui('tick'); }
+  else if (!b) lastHover = null;
+});
 btnSkip.addEventListener('click', () => { finish(); btnRoll.focus({preventScroll:true}); });
 $('btn-auto').addEventListener('click', () => setAuto(!state.auto));
 $('auto-target').addEventListener('change', e => { state.autoTarget = Number(e.target.value); save(); renderAuto(); });
@@ -753,15 +890,19 @@ for (const [value, label] of [[-1, '任意档位'], ...tiers.map((t, i) => [i, `
   const o = document.createElement('option'); o.value = String(value); o.textContent = label;
   autoTarget.append(o);
 }
+const wishSelect = $('wish');
+for (const [value, label] of [[-1, '未设置'], ...tiers.map((t, i) => [i, `${t.name}及以上`])]) {
+  const o = document.createElement('option'); o.value = String(value); o.textContent = label;
+  wishSelect.append(o);
+}
 renderHUD(); renderOddsTable(); renderFilters(); renderPresets(); renderCollection(); applyLab();
-renderAuto(); renderTide(); renderProgress();
-for (const [i, track] of music.entries()) {
-  if (i > 1) break;
-  const o = document.createElement('option'); o.value = String(i); o.textContent = track.title;
+renderAuto(); renderTide(); renderProgress(); renderBless(); renderHistory();
+for (const i of bedTracks) {
+  const o = document.createElement('option'); o.value = String(i); o.textContent = music[i].title;
   $('track').append(o);
 }
 AV.audio.setVolume(Number($('volume').value) / 100);
-AV.audio.setTrack(0);
+AV.audio.setTrack(bedTracks[0]);
 AV.audio.enable();
 $('btn-sound').textContent = AV.audio.started ? '声音：开' : '开启声音';
 if (state.equipped) equip(parseCard(state.equipped));
