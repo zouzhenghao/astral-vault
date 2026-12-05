@@ -2,579 +2,106 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0c0d15">
-<title>星渊档案 · 随机星体观测</title>
-<style>
-:root{color-scheme:dark;--bg:#0c0d15;--panel:#131521;--line:#2a2d3e;--dim:#a0a5bb;--ink:#f1f0f9;--accent:#c7b6ff;--mono:ui-monospace,Consolas,monospace}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% 0%,#1c1830,transparent 48%),var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer;color:inherit;background:#1c1e30;border:1px solid #383b51;border-radius:8px;min-height:44px;padding:0 15px}button:hover:not(:disabled){background:#292b43;border-color:#8a7cb3}button:disabled{opacity:.46;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:3px}a{color:var(--accent)}[hidden]{display:none!important}p,h1,h2,h3{margin:0}small,.sub{color:var(--dim)}.shell{width:min(1192px,calc(100% - 48px));margin:auto}.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:19px 0;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:.08em}.mark{width:28px;height:28px;display:grid;place-items:center;border:1px solid #8b76bc;border-radius:50%;color:#decfff}.actions{display:flex;gap:8px}.actions button{min-height:40px;font-size:13px}.title{padding:27px 0 23px}.tag,.eyebrow{font:11px/1.5 var(--mono);letter-spacing:.19em;color:#b5a6dd}.title h1{font-size:clamp(34px,6vw,58px);line-height:1.13;letter-spacing:.02em;margin:7px 0}.grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:16px}.panel{border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0;overflow:hidden}.stage{position:relative;height:clamp(340px,41vw,510px);overflow:hidden;background:#0b0d19;isolation:isolate}.stage canvas{position:absolute;width:100%;height:100%;inset:0}.stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0b0d1988,transparent 25%,transparent 56%,#0b0d19ed)}.stage-top,.stage-bottom{position:absolute;z-index:2;left:20px;right:20px}.stage-top{top:16px;display:flex;justify-content:space-between;align-items:center;gap:10px}.stage-bottom{bottom:19px;pointer-events:none}.stage-bottom h2{font-size:clamp(26px,4vw,42px);line-height:1.2;margin:4px 0}.status{display:inline-block;font:11px var(--mono);letter-spacing:.12em;color:var(--accent);background:#0d1022cc;border:1px solid #494665;padding:7px 9px;border-radius:4px}.stage-bottom p{color:#dadae8;overflow-wrap:anywhere}.stage-bottom .sub{font-size:12px}.drawbar{display:flex;gap:9px;align-items:center;padding:13px 16px;border-top:1px solid var(--line)}.drawbar .sub{margin-left:auto;text-align:right;font-size:12px}.primary{background:#c7b6ff;color:#151224;border-color:#d6c9ff;font-weight:750}.primary:hover:not(:disabled){background:#e0d4ff;color:#100b24}.side{padding:17px;align-self:start}.side h2,.section-head h2{font-size:17px;font-weight:700}.protect{padding:12px 0 13px;border-bottom:1px solid var(--line)}.protect label{display:flex;justify-content:space-between;font-size:12px}.protect strong{color:var(--accent)}.meter{height:5px;background:#272a3f;border-radius:9px;margin:8px 0 5px;overflow:hidden}.meter i{display:block;background:linear-gradient(90deg,#7561cd,#e4acfd);height:100%;width:0}.odds{padding:6px 0}.odd{display:grid;grid-template-columns:14px 1fr auto;align-items:center;gap:8px;font-size:12px;padding:6px 0}.odd b,.chip b{color:var(--tier);font-weight:650}.odd code{font:11px var(--mono);color:#d6d8e7}.dot{width:7px;height:7px;background:var(--tier);border-radius:50%;box-shadow:0 0 8px var(--tier)}.totals{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--line);padding-top:12px}.totals div{background:#191b2a;padding:8px;border-radius:6px}.totals strong{display:block;font:18px var(--mono);overflow-wrap:anywhere}.section{margin-top:16px;padding:16px}.section-head{display:flex;gap:12px;align-items:baseline;justify-content:space-between;margin-bottom:11px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:8px}.chip{text-align:left;border:1px solid var(--line);border-top:2px solid var(--tier);border-radius:8px;padding:9px;background:linear-gradient(155deg,color-mix(in srgb,var(--tier) 12%,#161827),#161827 70%);min-width:0;overflow-wrap:anywhere}.chip .glyph{font-size:25px;line-height:1.2;color:var(--tier)}.chip span{display:block;font-size:13px}.chip small{display:block;font-size:11px}.chip.locked{opacity:.63}.tabs,.presets{display:flex;flex-wrap:wrap;gap:8px}.tabs{margin-bottom:12px}.tabs button[aria-pressed=true]{border-color:#9a82e4;background:#30264d}.demo-controls{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-top:12px}.demo-controls label{display:grid;gap:4px;font-size:12px;color:var(--dim)}.demo-controls input{width:125px;min-height:44px;color:var(--ink);background:#0d0f1c;border:1px solid #383b51;border-radius:7px;padding:0 10px}.error{color:#ffc0ce}.details{margin:16px 0 24px}.details summary{cursor:pointer}.details p{margin:9px 0}.details li{margin:6px 0}.footer{color:var(--dim);padding:0 0 20px;font-size:12px}
-@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr) 255px}.shell{width:calc(100% - 28px)}}
-@media(max-width:650px){.grid{grid-template-columns:minmax(0,1fr)}.bar{padding:12px 0}.brand{font-size:13px;letter-spacing:0}.actions button{font-size:11px;padding:0 8px}.title{padding:20px 0 16px}.stage{height:360px}.stage-top,.stage-bottom{left:13px;right:13px}.drawbar{flex-wrap:wrap;padding:10px}.drawbar button{flex:1}.drawbar .sub{width:100%;margin:0;text-align:center}.side{padding:14px}.cards{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}}
-.grid{display:block}.stage{height:clamp(390px,48vw,600px)}.stage-photo{position:absolute;width:100%;height:100%;object-fit:cover;transform:scale(1.01);opacity:.68;transition:opacity .45s,transform 1.1s,filter .45s}.stage canvas{z-index:1}.stage::after{z-index:1}.stage[data-phase=quiet] .stage-photo{opacity:.11;filter:grayscale(.85)}.stage[data-phase=warp] .stage-photo{opacity:.38;transform:scale(1.17)}.stage[data-phase=bloom] .stage-photo{opacity:.94;transform:scale(1.04)}.stage-bottom{bottom:28px}.photo-credit{position:absolute;z-index:3;right:12px;bottom:7px;left:12px;text-align:right;font-size:10px;color:#e8e2f9;text-shadow:0 1px 4px #000}.photo-credit a{color:inherit}.player{display:flex;align-items:center;gap:13px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line)}.player label{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px}.player select{max-width:170px;background:#1c1e30;color:var(--ink);border:1px solid #383b51;border-radius:6px;padding:7px}.player input{width:80px;accent-color:#c7b6ff}.beat{display:flex;gap:3px;align-items:center;height:24px;margin-left:auto}.beat i{display:block;width:3px;height:15px;background:#dbc5ff;border-radius:3px;transform-origin:center;transform:scaleY(.35)}.beat i:nth-child(2){height:22px}.beat i:nth-child(3){height:18px}.beat i:nth-child(4){height:11px}.beat.live i{animation:beat .5s ease-out infinite}.beat.live i:nth-child(even){animation-delay:.12s}@keyframes beat{0%{transform:scaleY(1)}100%{transform:scaleY(.23)}}.side{margin-top:13px}.side summary,.extras summary{cursor:pointer;font-weight:650}.side .odds{max-width:460px}.extras{margin-top:13px}.chip img{display:block;width:100%;height:74px;object-fit:cover;border-radius:5px;margin-bottom:5px}.chip a{font-size:10px;display:block;overflow-wrap:anywhere}.is-reduced .stage-photo{transition:none;transform:none!important}.is-reduced .beat i{animation:none}.stage-bottom p{max-width:95%}@media(max-width:650px){.stage{height:385px}.stage-bottom{bottom:42px}.player{gap:8px;padding:8px 10px}.player select{max-width:125px}.player input{width:65px}.photo-credit{font-size:9px}}
-.stage::before{content:'';position:absolute;z-index:1;inset:0;pointer-events:none;background:center/cover url('media/stellar-current.gif');mix-blend-mode:screen;opacity:.22;transition:opacity .4s}.stage[data-phase=bloom]::before{opacity:.4}.stage[data-phase=quiet]::before,.is-reduced .stage::before{display:none}.stage[data-phase=warp]::before{opacity:.57;transform:scale(1.35)}
-</style>
-<script src="media.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060d">
+<meta name="description" content="星渊档案：一款以实时光环特效、动态画面与音乐为核心的随机抽取体验。">
+<title>星渊档案 · 光环观测</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="aura.css">
 </head>
 <body>
-<main class="shell">
-  <header class="bar"><div class="brand"><span class="mark" aria-hidden="true">✦</span> 星渊档案</div><div class="actions"><button id="motion" type="button" aria-pressed="false">减少动态</button><button id="sound" type="button" aria-pressed="false">声音关</button></div></header>
-  <section class="title"><div class="eyebrow">ASTRAL VAULT / STELLAR OBSERVATORY</div><h1>星渊档案</h1><p class="sub">抽取随机星体，记录你在星海中见过的每一种光。</p></section>
-  <div class="grid">
-    <section class="panel" id="observatory" aria-label="观测舱">
-      <div class="stage" id="stage"><img id="photo" class="stage-photo" src="media/heic1501a.jpg" alt=""><div class="photo-credit" id="photo-credit"></div><canvas id="sky" aria-hidden="true"></canvas><div class="stage-top"><span class="status" id="stage-mode">观测舱待命</span><button type="button" id="skip" hidden>跳过演出</button></div><div class="stage-bottom"><div class="tag" id="stage-tier">星空观测</div><h2 id="stage-title">等待观测信号</h2><p id="stage-line">跟随节拍，揭晓一张星体唱片。</p><div class="sub" id="phase"></div></div></div>
-      <div class="drawbar"><button class="primary" id="single" type="button">观测 ×1</button><span class="sub" id="luck-hud">运气加载中</span></div>
-      <div class="player"><label>氛围曲目 <select id="track" aria-label="氛围曲目"></select></label><label>音量 <input id="volume" type="range" min="0" max="100" value="55"></label><small id="playing" aria-live="polite">正在开启音轨</small><span class="beat" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
-      <audio id="bed" preload="auto" loop></audio><audio id="cue" preload="none" playsinline></audio>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="sigil" aria-hidden="true">✦</span><b>星渊档案</b><small>AURA OBSERVATORY</small></div>
+    <div class="topstats"><span>ROLL <b id="stat-rolls">0</b></span><span>发现 <b id="stat-found">0</b></span></div>
+    <div class="topbtns">
+      <button type="button" id="btn-sound" aria-pressed="false">声音：关</button>
+      <button type="button" id="btn-motion" aria-pressed="false">减少动态</button>
+    </div>
+  </header>
+
+  <main class="arena">
+    <section class="stage" id="stage" data-phase="idle" aria-label="光环展示台">
+      <img class="sky" id="sky" src="media/heic1501a.jpg" alt="">
+      <canvas class="layer" id="gl" aria-hidden="true"></canvas>
+      <canvas class="layer" id="fx" aria-hidden="true"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="grain" aria-hidden="true"></div>
+
+      <div class="plate" id="plate">
+        <div class="plate-rank" id="plate-rank">STANDBY</div>
+        <h1 class="plate-name" id="plate-name">未装备光环</h1>
+        <div class="plate-odds" id="plate-odds">按下 ROLL，发现你的第一道星环</div>
+      </div>
+
+      <div class="cutscene" id="cutscene" hidden>
+        <div class="cut-fog" id="cut-fog"></div>
+        <div class="cut-star" id="cut-star" aria-hidden="true">✦</div>
+        <div class="cut-symbol" id="cut-symbol" aria-hidden="true"></div>
+        <div class="cut-banner">
+          <div class="cut-rank" id="cut-rank"></div>
+          <div class="cut-name" id="cut-name"></div>
+          <div class="cut-chance">CHANCE OF <b id="cut-odds"></b></div>
+          <div class="cut-track" id="cut-track"></div>
+        </div>
+      </div>
+
+      <div class="announce" id="announce" hidden><span id="announce-text"></span></div>
+      <div class="beam" id="beam" hidden aria-hidden="true"></div>
+      <div class="credit" id="credit"></div>
+      <button type="button" class="skip" id="btn-skip" hidden>跳过演出</button>
     </section>
-    <details class="panel side"><summary>实时概率与观测记录</summary><div class="protect"><label for="meter">概率保护 <strong id="streak">0 / 9</strong></label><div class="meter" id="meter" role="progressbar" aria-label="概率保护进度" aria-valuemin="0" aria-valuemax="9" aria-valuenow="0"><i></i></div><small id="pity-note">累计 9 次低于史诗后提升史诗率</small></div><div class="odds" id="odds"></div><label for="luck" style="display:flex;justify-content:space-between;font-size:12px;margin-top:12px">十抽运气 <strong id="luck-value">×1</strong></label><div class="meter" id="luck" role="progressbar" aria-label="十抽幸运进度" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><i></i></div><small id="luck-count">0 / 10</small><p id="luck-note" class="sub" style="margin:4px 0 10px">抽满十次后进行随机判定</p><div class="totals"><div><small>累计观测</small><strong id="total">0</strong></div><div><small>已发现星体</small><strong id="discovered">0</strong></div></div></details>
-  </div>
-  <section class="panel section"><div class="section-head"><h2>本批唱片</h2><small id="batch-note">等待首次观测</small></div><div id="results" class="cards"></div></section>
-  <details class="panel section extras"><summary>星体图鉴 <small id="archive-note"></small></summary><div id="tabs" class="tabs" aria-label="图鉴筛选"></div><div id="collection" class="cards"></div></details>
-  <section class="panel section"><div class="section-head"><h2>演出室</h2><small>试看 · 不计入收藏</small></div><div id="presets" class="presets"></div><div class="demo-controls"><label>星渊深度<input type="text" id="depth" inputmode="numeric" value="1" autocomplete="off"></label><button type="button" id="preview">试看星渊</button><small id="depth-error" class="error" role="status"></small></div></section>
-  <details class="panel section details"><summary>抽卡规则与素材许可</summary><p>连续 9 次低于史诗后，普通概率从 65% 降到 55%，史诗从 2.5% 升到 12.5%。保护持续到抽出史诗或以上。同一档的常规卡面等概率。每轮随机获得 1–50 点运气。累计 10 次单抽后该值翻倍，下一抽用这份运气进行独立判定：80 点即有 80% 概率进入双倍稀有率池。该池将非普通档的概率乘二，从普通档扣除差额。消耗后重新掷出基础运气。</p><p>所有星渊卡的概率合计为 1/100,000,000。恰好到达第 n 层的概率为 1/(100,000,000 × 2ⁿ)。每层有独立的收藏记录。所有卡常驻。收藏仅随本浏览器保存。</p><div id="credits"></div></details>
-  <footer class="footer" id="storage-note">星渊档案 · 本机图鉴自动保存</footer>
-  <div role="status" aria-live="polite" id="announce" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
-</main>
-<script>
-'use strict';
-const SCALE = 100_000_000;
-const tiers = [
-  {name:'尘埃', rank:'普通', color:'#bbc3e0', weight:65_000_000, seconds:.60, glyph:'✧', names:['微光尘','碎岩','静默冰核']},
-  {name:'辉石', rank:'少见', color:'#77b7ff', weight:24_000_000, seconds:.90, glyph:'◇', names:['磁晶','蓝潮石','共振晶']},
-  {name:'极光', rank:'稀有', color:'#68f4d2', weight:8_000_000, seconds:1.40, glyph:'❋', names:['极光带','离子羽','光帆']},
-  {name:'星云', rank:'史诗', color:'#c597ff', weight:2_500_000, seconds:2.10, glyph:'✺', names:['潮汐云','紫雾核','脉冲花']},
-  {name:'恒星', rank:'传说', color:'#ffc66f', weight:450_000, seconds:3, glyph:'☉', names:['金冕','双日','焰心']},
-  {name:'奇点', rank:'神话', color:'#ff819c', weight:49_999, seconds:4.50, glyph:'◉', names:['无光眼','坍缩门','逆轨环']},
-  {name:'星渊', rank:'隐藏', color:'#e9daff', weight:1, seconds:12, glyph:'✷', names:[]}
-];
-const word = new Uint32Array(1);
-function randomInt(max) {
-  const limit = 2 ** 32 - (2 ** 32 % max);
-  do { globalThis.crypto.getRandomValues(word); } while (word[0] >= limit);
-  return word[0] % max;
-}
-function weightAt(index, protectedDraw, doubled = false) {
-  const base = tiers[index].weight + (protectedDraw ? (index === 0 ? -10_000_000 : index === 3 ? 10_000_000 : 0) : 0);
-  if (!doubled) return base;
-  return index === 0 ? 2 * base - SCALE : 2 * base;
-}
-function rollLuck(rng = randomInt) { return 1 + rng(50); }
-function effectiveWeight(index, protectedDraw, luckValue) {
-  const base = weightAt(index, protectedDraw);
-  const boosted = weightAt(index, protectedDraw, true);
-  return (base * (100 - luckValue) + boosted * luckValue) / 100;
-}
-function makeCard(tier, variant) {
-  const depth = tier === 6 ? BigInt(variant) : 0n;
-  return {tier, depth, id:`${tier}:${variant}`, title:tier === 6 ? `星渊 · 第 ${depth} 层` : tiers[tier].names[variant]};
-}
-function drawCard(streak, rng = randomInt, luckBase = 0) {
-  const doubled = luckBase > 0 && rng(100) < luckBase;
-  let ticket = rng(SCALE);
-  for (let index = 0; index < tiers.length; index++) {
-    ticket -= weightAt(index, streak >= 9, doubled);
-    if (ticket >= 0) continue;
-    if (index < 6) return makeCard(index, rng(tiers[index].names.length));
-    let depth = 1n;
-    while (rng(2) === 1) depth++;
-    return makeCard(index, depth);
-  }
-  throw new RangeError('无效抽卡票号');
-}
-function nextStreak(streak, card) { return card.tier >= 3 ? 0 : Math.min(9, streak + 1); }
-function stronger(a, b) { return a.tier > b.tier || (a.tier === b.tier && a.depth > b.depth); }
-function probability(weight) { return `${(weight / 1_000_000).toFixed(8).replace(/\.?0+$/, '')}%`; }
-const terminal = {tiers, weightAt, makeCard, drawCard, nextStreak, stronger, probability};
-if (typeof module !== 'undefined' && module.exports) module.exports = terminal;
-</script>
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const saveKey = 'astral-vault/v1';
-const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
-const natural = (value, fallback = 0) => Number.isSafeInteger(value) && value >= 0 ? value : fallback;
-function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(saveKey) || '{}');
-    const counts = Object.fromEntries(Object.entries(saved.counts || {}).filter(([id, n]) => /^(?:[0-5]:[0-2]|6:[1-9]\d*)$/.test(id) && natural(n)));
-    return {counts, total:natural(saved.total), streak:Math.min(9,natural(saved.streak)), luckProgress:Math.min(9,natural(saved.luckProgress)), luckBase:Number.isInteger(saved.luckBase) && saved.luckBase>=1 && saved.luckBase<=50 ? saved.luckBase : rollLuck(), luckReady:Boolean(saved.luckReady), reduced:typeof saved.reduced === 'boolean' ? saved.reduced : motionPreference.matches};
-  } catch {
-    $('storage-note').textContent = '星渊档案 · 当前浏览器存档无法读取';
-    return {counts:{}, total:0, streak:0, luckProgress:0, luckReady:false, luckBase:rollLuck(), reduced:motionPreference.matches};
-  }
-}
-const state = load();
-function save() {
-  try { localStorage.setItem(saveKey, JSON.stringify(state)); }
-  catch { $('storage-note').textContent = '星渊档案 · 浏览器存储不可用，请在本次会话内查看图鉴'; }
-}
-const canvas = $('sky');
-const ctx = canvas.getContext('2d');
-let viewWidth = 1;
-let viewHeight = 1;
-let active = null;
-let last = null;
-let filter = -1;
-let soundOn = true;
-const bed = $('bed');
-const cue = $('cue');
-let trackIndex = 0;
-let audioRevision = 0;
-let musicBus;
-let bedBus;
-let cueBus;
-let fallbackBeat = performance.now();
-const volume = () => Number($('volume').value)/100;
-function setPhoto(tier) {
-  const photo=photos[Math.max(0,tier)];
-  $('photo').src=photoFile(photo);
-  $('photo-credit').replaceChildren(photoSource(photo),' · ',makeSource('CC BY 4.0',attributionLicense));
-}
-function mix(duck=1) {
-  const v=volume();
-  if (musicBus) {
-    musicBus.gain.setTargetAtTime(v,audio.currentTime,.05);
-    bedBus.gain.setTargetAtTime(.57*duck,audio.currentTime,.075);
-  } else {
-    bed.volume=.57*v*duck;cue.volume=.64*v;
-  }
-  if(master)master.gain.setTargetAtTime(.52*v,audio.currentTime,.04);
-}
-function reportAudio(text, live) {
-  $('playing').textContent=text;
-  document.querySelector('.beat').classList.toggle('live',live && !bed.paused);
-  $('sound').textContent=live?'静音':soundOn?'开启声音':'声音已关';
-  $('sound').setAttribute('aria-pressed',String(live));
-}
-function startBed() {
-  if(!soundOn)return;
-  const revision=++audioRevision;
-  bed.play().then(()=>{
-    if(revision===audioRevision && soundOn)reportAudio(`${music[trackIndex].title} · 120 BPM`,true);
-  }).catch(()=>{
-    if(revision===audioRevision && soundOn)reportAudio('点按开启声音',false);
-  });
-}
-function changeTrack() {
-  trackIndex=Number($('track').value);
-  bed.src=mediaBase+music[trackIndex].file;
-  startBed();
-}
-function beatDelay() {
-  if(state.reduced)return 0;
-  const track=music[trackIndex];
-  const time=bed.paused?(performance.now()-fallbackBeat)/1000:bed.currentTime-track.offset;
-  let remaining=(((-time)%track.beat)+track.beat)%track.beat;
-  if(remaining<.065)remaining+=track.beat;
-  return remaining;
-}
-const cuePlan=[null,null,null,null,[2,2],[3,2],[4,3]];
-const cueBuffers=new Map();
-let cueSource;
-function preloadCues() {
-  if(location.protocol==='file:')return;
-  for(const [index] of cuePlan.filter(Boolean)) {
-    const request=fetch(mediaBase+music[index].file)
-      .then(response=>{if(!response.ok)throw new Error('配乐加载失败');return response.arrayBuffer();})
-      .then(bytes=>audio.decodeAudioData(bytes)).catch(()=>null);
-    cueBuffers.set(index,request);
-  }
-}
-async function playCue(tier) {
-  const plan=cuePlan[tier];
-  if(!plan || !soundOn)return;
-  const performanceState=active;
-  const [index,offset]=plan;
-  const decoded=await cueBuffers.get(index);
-  if(!soundOn || active!==performanceState || !active)return;
-  if(decoded && cueBus) {
-    cueSource=audio.createBufferSource();
-    cueSource.buffer=decoded;
-    cueSource.connect(cueBus);
-    cueSource.start(0,offset);
-  } else {
-    cue.src=mediaBase+music[index].file;
-    cue.currentTime=offset;
-    try {await cue.play();} catch {return;}
-    if(active!==performanceState)return;
-  }
-  mix(tier===6?.05:.17);
-  reportAudio(`高潮 · ${music[index].title}`,true);
-}
-function stopCue() {
-  if(cueSource){cueSource.stop();cueSource.disconnect();cueSource=undefined;}
-  cue.pause();mix();
-  if(soundOn && !bed.paused)reportAudio(`${music[trackIndex].title} · 120 BPM`,true);
-}
-let audio;
-let master;
-let voices = [];
-let frame = 0;
-const TAU = Math.PI * 2;
-const stars = Array.from({length:340}, () => [Math.random(),Math.random(),Math.random(),Math.random()]);
-function color(hue, alpha, light = 70) { return `hsla(${hue},85%,${light}%,${alpha})`; }
-function circle(x,y,r) { ctx.beginPath(); ctx.arc(x,y,Math.max(.1,r),0,TAU); }
-function glow(x,y,r,hue,alpha) {
-  if (r <= 0) return;
-  const g = ctx.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,color(hue,alpha,80)); g.addColorStop(.38,color(hue,alpha*.41,55)); g.addColorStop(1,color(hue,0));
-  ctx.fillStyle=g; ctx.fillRect(x-r,y-r,2*r,2*r);
-}
-function orbit(r, squash, rotation, hue, alpha, width=1) {
-  ctx.beginPath(); ctx.ellipse(0,0,r,r*squash,rotation,0,TAU);
-  ctx.strokeStyle=color(hue,alpha); ctx.lineWidth=width; ctx.stroke();
-}
-function drawStars(w,h,t,rush,fade) {
-  for (const [u,v,size,p] of stars) {
-    const spread=1+rush*(.5+p*3);
-    const x=(u-.5)*w*spread+w/2;
-    const y=(v-.42)*h*spread+h*.42;
-    ctx.fillStyle=color(224+p*68,(.17+size*.62)*fade*(.83+.17*Math.cos(t+p*11)),86);
-    if (rush>.02) {
-      ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.4+size;
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-(x-w/2)*rush*.29,y-(y-h*.42)*rush*.29);ctx.stroke();
-    } else ctx.fillRect(x,y,.6+size*1.6,.6+size*1.6);
-  }
-}
-const chapterNames = ['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'];
-const chapterTimes = [0,1.1,3.4,5.6,8.4];
-function hiddenPhase(t) {
-  if (t >= 12) return 5;
-  return chapterTimes.findLastIndex(start => t >= start);
-}
-function layerAt(t) { return 2n + BigInt(Math.floor((t-12)/1.6)); }
-function drawAnomaly(r,t,phase,depth,still) {
-  const solid = still ? 1 : Math.min(1,t*1.2);
-  if (phase === 0) {
-    glow(0,0,r*.55,278,.28*solid);circle(0,0,2+solid*2);ctx.fillStyle='#dbc2ff';ctx.fill();return;
-  }
-  if (phase === 1) {
-    glow(0,0,r*2.6,275,.43);
-    orbit(r*(1.95-(t-1.1)*.33),.87,-.3,290,.62,2);
-    circle(0,0,r*.76);ctx.fillStyle='#070611';ctx.fill();ctx.strokeStyle='#e4aeff';ctx.stroke();
-  }
-  if (phase === 2) {
-    const expansion=Math.min(1,(t-3.4)*.6);
-    glow(0,0,r*2.9,332,.38);
-    for(let i=0;i<19;i++){
-      const a=i*TAU/19+.2,len=r*(1.15+expansion*(.8+(i%4)*.3));
-      ctx.strokeStyle=color(266+i*6,.28+(i%5)*.14);ctx.lineWidth=i%4===0?2:1;
-      ctx.beginPath();ctx.moveTo(Math.cos(a)*r*.39,Math.sin(a)*r*.39);
-      ctx.lineTo(Math.cos(a+.1)*len*.52,Math.sin(a+.1)*len*.52);
-      ctx.lineTo(Math.cos(a-.12)*len,Math.sin(a-.12)*len);ctx.stroke();
-    }
-  }
-  if (phase === 3) {
-    for(let i=0;i<18;i++){
-      const z=(i/18+(t-5.6)*.6)%1;
-      orbit(r*(.12+z*z*3.9),.66,.4+z*.5,270+90*z,.62*(1-z),1.8);
-    }
-    glow(0,0,r*1.45,296,.68);
-  }
-  if (phase >= 4) {
-    const current = phase===5 ? layerAt(t) : depth;
-    const angle = Number(current % 360n)*Math.PI/180;
-    glow(0,0,r*3.1,278,.56);glow(-r*.82,r*.2,r*1.85,206,.38);glow(r*.8,-r*.23,r*1.9,336,.36);
-    for(let i=0;i<7;i++)orbit(r*(.76+i*.15),.35+i*.064,angle+i*.45+t*.15,192+i*27,.58,1+i%3*.55);
-    if (phase===5) {
-      const progress=((t-12)%1.6)/1.6;
-      for(let i=0;i<8;i++)orbit(r*(.66+progress*(1.2+i*.11)),.7,angle+i*.34,Number((current*29n+BigInt(i*14))%360n),.67*(1-progress),2);
-    }
-    ctx.fillStyle='#fff1fb';circle(0,0,r*.071);ctx.fill();
-  }
-}
-function drawScene(now) {
-  const w=viewWidth,h=viewHeight;
-  const info=active?.card || last;
-  const level=info?.tier ?? -1;
-  const elapsed=active ? (now-active.started)/1000 : 0;
-  const still=state.reduced || !active;
-  const t=still ? 1.15 : elapsed;
-  const phase=level===6 ? (still ? 4 : hiddenPhase(t)) : -1;
-  const hue=[224,211,161,273,38,345,276][level] ?? 252;
-  const x=w*.5,y=h*.415,r=Math.min(w,h)*.167;
-  const bg=ctx.createLinearGradient(0,0,w,h);
-  bg.addColorStop(0,'#0a0b17');bg.addColorStop(.51,level===6 && phase < 2 ? '#0b0916' : color(hue,1,9));bg.addColorStop(1,'#100c1a');
-  ctx.clearRect(0,0,w,h);
-  ctx.globalAlpha=phase===0?.8:phase===3?.54:.34;
-  ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
-  ctx.globalAlpha=1;
-  const rush=phase===3 ? .68+.24*Math.sin(t*3) : 0;
-  drawStars(w,h,t,rush,phase===0?.28:1);
-  ctx.save();ctx.translate(x,y);
-  if (level===6) { drawAnomaly(r,t,phase,info.depth,still);ctx.restore();return; }
-  const seconds=info ? tiers[level].seconds : 1;
-  const progress = still ? .78 : Math.min(1,elapsed/seconds);
-  glow(-r*.9,-r*.1,r*2.65,hue,.22+(level+1)*.025);
-  glow(r*.85,r*.35,r*2.42,hue+58,.13+(level+1)*.028);
-  const ringCount=Math.max(2,level+2);
-  for(let i=0;i<ringCount;i++)orbit(r*(1.17+i*.16),.49+i*.067,-.42+i*.28+t*.13,hue+i*11,.22+i*.043,1+i*.19);
-  if (level>=2) {
-    for(let band=0;band<level*4;band++){
-      ctx.beginPath();
-      for(let j=0;j<=36;j++){
-        const u=j/36, a=TAU*u+band*.14+t*.5;
-        const dx=Math.cos(a)*r*(1.5+u*.57)*u;
-        const dy=Math.sin(a)*r*(.71+u*.30)-band*r*.043;
-        if(j===0)ctx.moveTo(dx,dy);else ctx.lineTo(dx,dy);
-      }
-      ctx.strokeStyle=color(hue+band*4,.09+band*.009);ctx.lineWidth=1.3;ctx.stroke();
-    }
-  }
-  if(level>=4) {
-    for(let i=0;i<56;i++){
-      const a=i*TAU/56+t*(level===5?-.25:.1),length=r*(1.12+stars[i][2]*.79);
-      ctx.beginPath();ctx.moveTo(Math.cos(a)*r*.98,Math.sin(a)*r*.98);ctx.lineTo(Math.cos(a)*length,Math.sin(a)*length);
-      ctx.strokeStyle=color(hue+i%8*5,.17+stars[i][0]*.34);ctx.stroke();
-    }
-    if (!still && progress>.32) orbit(r*(1+(progress-.32)*3.3),.78,-.2,hue,.62*(1-progress),3);
-  }
-  const core=ctx.createRadialGradient(-r*.35,-r*.42,0,0,0,r);
-  core.addColorStop(0,color(hue+23,1,level===5?15:84));core.addColorStop(.47,color(hue,1,level===5?9:36));core.addColorStop(.9,color(hue+27,1,9));core.addColorStop(1,color(hue,1,level===5?74:34));
-  const shape=level===1 || level===-1 ? 6 : level===0 ? 8 : 0;
-  if(shape){ctx.beginPath();for(let i=0;i<shape;i++){const a=TAU*i/shape+t*.24;const l=r*(i%2===0?.85:.68);if(i===0)ctx.moveTo(Math.cos(a)*l,Math.sin(a)*l);else ctx.lineTo(Math.cos(a)*l,Math.sin(a)*l);}ctx.closePath();}
-  else circle(0,0,r*.88);
-  ctx.fillStyle=core;ctx.fill();ctx.strokeStyle=color(hue,.56);ctx.stroke();
-  if (level===5) orbit(r*.94,.45,-.33,345,.91,3.8);
-  if (level===0 && !still) { ctx.fillStyle=color(218,.42*Math.sin(progress*Math.PI));ctx.fillRect(-r+(2*r)*progress,-r*.7,2,r*1.4); }
-  ctx.restore();
-}
-function resize() {
-  const bounds=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
-  viewWidth=Math.max(1,bounds.width);viewHeight=Math.max(1,bounds.height);
-  canvas.width=Math.round(viewWidth*dpr);canvas.height=Math.round(viewHeight*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawScene(performance.now());
-}
-new ResizeObserver(resize).observe(canvas);
-</script>
-<script>
-'use strict';
-function enableAudio() {
-  const Audio=window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return false;
-  if (!audio) {
-    audio=new Audio();master=audio.createGain();master.gain.value=.45;
-    const limiter=audio.createDynamicsCompressor();limiter.threshold.value=-12;limiter.knee.value=9;limiter.ratio.value=16;
-    master.connect(limiter);limiter.connect(audio.destination);
-    if(location.protocol!=='file:'){
-      musicBus=audio.createGain();bedBus=audio.createGain();cueBus=audio.createGain();
-      bedBus.gain.value=.57;cueBus.gain.value=.63;
-      audio.createMediaElementSource(bed).connect(bedBus);bedBus.connect(musicBus);
-      audio.createMediaElementSource(cue).connect(cueBus);cueBus.connect(musicBus);
-      musicBus.connect(limiter);
-      bed.volume=1;cue.volume=1;mix();
-    }
-    loadSamples(audio);
-    preloadCues();
-  }
-  if (audio.state==='suspended') audio.resume().catch(()=>{});
-  return true;
-}
-function silence() {
-  for(const node of voices) { try { node.stop(); } catch {} }
-  voices=[];stopSamples();
-}
-function effect(name,amount=.25,delay=0) { if(soundOn && audio && master)sample(audio,master,name,amount,delay); }
-function tone(hz, endHz, delay, duration, gain, type='sine', swell=false) {
-  if(!soundOn || !audio || audio.state==='closed') return;
-  const at=audio.currentTime+delay;
-  const osc=audio.createOscillator(),amp=audio.createGain();
-  osc.type=type;osc.frequency.setValueAtTime(hz,at);osc.frequency.exponentialRampToValueAtTime(endHz,at+duration);
-  amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(gain,at+duration*(swell?.72:.13));amp.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  osc.connect(amp);amp.connect(master);osc.start(at);osc.stop(at+duration);
-  voices.push(osc);
-  osc.onended=()=>{osc.disconnect();amp.disconnect();voices=voices.filter(node=>node!==osc);};
-}
-function standardSound(tier) {
-  const layers=['confirmation','shimmer','field','echo','bell','impact'];
-  layers.slice(0,tier+1).forEach((name,index)=>effect(name,.19,index*.06));
-  const intervals=[1,1.25,1.5,2,2.5,3];
-  const root=[330,392,440,294,349,220][tier];
-  for(let i=0;i<=tier;i++)tone(root*intervals[i],root*intervals[i]*.99,i*.075,.19+i*.045,.10/(1+i*.22),i%3===2?'triangle':'sine');
-  if(tier>=3)tone(83,45,.06,.47+tier*.09,.20,'triangle');
-  if(tier>=4)tone(880,450,.37,.90,.09,'sine');
-  if(tier===5)tone(105,480,.70,1.30,.09,'triangle',true);
-}
-function hiddenSound(phase, layer) {
-  if(phase===0)return;
-  if(phase===1){effect('engine',.19);tone(48,93,0,2,.22,'triangle',true);tone(190,77,.17,1.7,.13,'sine',true);return;}
-  if(phase===2){effect('rift',.28);effect('collapse',.21,.1);tone(145,34,0,1.4,.26,'triangle');[541,807,1223,1847].forEach((hz,i)=>tone(hz,hz*.63,i*.07,.47,.065,'triangle'));return;}
-  if(phase===3){effect('surge',.29);for(let i=0;i<9;i++)tone(90+i*55,245+i*117,i*.14,.73,.10,'triangle',true);return;}
-  if(phase===4){[130.81,196,261.63,329.63,392,523.25,659.25,783.99].forEach((hz,i)=>tone(hz,hz,i*.12,2.85-i*.12,.12,'sine'));tone(72,30,0,1.8,.28,'triangle');return;}
-  const octave=1+Number(layer%7n)*.13;
-  [174,261,348,522,696,1044].forEach((hz,i)=>tone(hz*octave,hz*octave,i*.09,.86+i*.08,.08,'sine'));
-  tone(88,41,0,.7,.18,'triangle');
-}
-const controlIds=['single','preview'];
-function busy(value) {
-  for(const id of controlIds)$(id).disabled=value;
-  for(const button of $('presets').querySelectorAll('button'))button.disabled=value;
-  $('skip').hidden=!value;
-}
-function updateMotion() { document.documentElement.classList.toggle('is-reduced',state.reduced);$('motion').setAttribute('aria-pressed',state.reduced);$('motion').textContent=state.reduced?'已减少动态':'减少动态'; }
-function updateOdds() {
-  const protectedDraw=state.streak>=9;
-  $('streak').textContent=`${state.streak} / 9`;
-  $('meter').setAttribute('aria-valuenow',state.streak);
-  $('meter').firstElementChild.style.width=`${state.streak/9*100}%`;
-  $('pity-note').textContent=protectedDraw?'保护生效 · 史诗基础率 12.5%':'累计 9 次低于史诗后提升史诗率';
-  const luck = state.luckReady ? state.luckBase * 2 : 0;
-  const progress = state.luckReady ? 10 : state.luckProgress;
-  $('luck-count').textContent=`${progress} / 10`;
-  $('luck').setAttribute('aria-valuenow', progress);
-  $('luck').firstElementChild.style.width=`${progress * 10}%`;
-  $('luck-value').textContent=`${luck || state.luckBase} 点${luck ? ' · ×2' : ''}`;
-  $('luck-note').textContent=luck ? `下一抽有 ${luck}% 的概率进入双倍稀有率池` : '累计 10 次后，运气值翻倍并用于下一抽';
-  $('luck-hud').textContent=luck ? `运气 ${luck} 点 · ×2 已就绪` : `运气 ${state.luckBase} 点 · ${progress}/10`;
-  $('odds').replaceChildren(...tiers.map((tier,index)=>{
-    const row=document.createElement('div');row.className='odd';row.style.setProperty('--tier',tier.color);
-    const dot=document.createElement('span');dot.className='dot';dot.setAttribute('aria-hidden','true');
-    const name=document.createElement('b');name.textContent=`${tier.name} · ${tier.rank}`;
-    const percent=document.createElement('code');percent.textContent=probability(effectiveWeight(index,protectedDraw,luck));
-    if(index===6)percent.title=luck ? '星渊合计 · 已计入本次运气' : '基础合计 1 / 100,000,000';
-    row.append(dot,name,percent);return row;
-  }));
-  $('total').textContent=state.total.toLocaleString('zh-CN');
-  $('discovered').textContent=Object.keys(state.counts).length.toLocaleString('zh-CN');
-}
-function chip(card,label,locked=false) {
-  const tier=tiers[card.tier],item=document.createElement('div');item.className=`chip${locked?' locked':''}`;item.style.setProperty('--tier',tier.color);
-  const symbol=document.createElement('div');symbol.className='glyph';symbol.textContent=locked?'·':tier.glyph;symbol.setAttribute('aria-hidden','true');
-  const name=document.createElement('span');name.textContent=locked?'未发现':card.title;
-  const sub=document.createElement('small');sub.textContent=label;
-  if(!locked){
-    const photo=photos[card.tier],image=document.createElement('img');
-    image.src=photoFile(photo);image.alt=photo[1];image.loading='lazy';
-    item.append(image,name,sub,photoSource(photo));
-  } else item.append(symbol,name,sub);
-  return item;
-}
-function updateCollection() {
-  const catalog=tiers.slice(0,6).flatMap((tier,index)=>tier.names.map((_,variant)=>makeCard(index,variant)));
-  const depthCards=Object.keys(state.counts).filter(key=>key.startsWith('6:')).map(key=>makeCard(6,key.slice(2))).sort((a,b)=>a.depth===b.depth?0:a.depth<b.depth?-1:1);
-  const layers=depthCards.length;
-  if (!layers) depthCards.push(makeCard(6,1n));
-  const entries=[...catalog,...depthCards].filter(card=>filter===-1 || card.tier===filter);
-  const found=catalog.filter(card=>state.counts[card.id]).length;
-  $('archive-note').textContent=`常规 ${found}/18 · 星渊 ${layers} 层`;
-  $('collection').replaceChildren(...entries.map(card=>{
-    const count=state.counts[card.id]||0;
-    return chip(card,`${tiers[card.tier].name}${count?` ×${count}`:''}`,!count);
-  }));
-}
-function depthOdds(depth) { return `本层基础概率 1 / (100,000,000 × 2^${depth})`; }
-function finish() {
-  if(!active)return;
-  cancelAnimationFrame(frame);silence();stopCue();
-  const {card,cards,demo}=active;active=null;last=card;
-  setPhoto(card.tier);$('stage').dataset.phase='rest';
-  const tier=tiers[card.tier];
-  $('stage-mode').textContent=demo?'演出试看完成':'观测完成';
-  $('stage-tier').textContent=`${tier.rank} / ${tier.name}`;
-  $('stage-tier').style.color=tier.color;
-  $('stage-title').textContent=card.title;
-  $('stage-line').textContent=card.depth ? depthOdds(card.depth) : demo?'演出试看 · 图鉴与统计不变':`本批最高稀有度 · ${tier.rank}`;
-  $('phase').textContent='';
-  if(!demo){$('results').replaceChildren(...cards.map((item,i)=>chip(item,`${String(i+1).padStart(2,'0')} · ${tiers[item.tier].rank}`)));$('batch-note').textContent=`${cards.length} 枚 · 最高 ${tier.name}`;}
-  $('announce').textContent=demo?`试看完成，${card.title}`:`抽到 ${cards.length} 张，最高为${tier.rank}，${card.title}`;
-  busy(false);drawScene(performance.now());
-}
-function animate(now) {
-  if(!active)return;
-  if(now<active.started){frame=requestAnimationFrame(animate);return;}
-  const t=Math.max(0,(now-active.started)/1000),card=active.card,tier=tiers[card.tier];
-  if(!active.revealing){
-    active.revealing=true;setPhoto(card.tier);
-    $('stage').dataset.phase=card.tier===6 && !state.reduced?'quiet':'bloom';
-    if(card.tier<6 || state.reduced){standardSound(Math.min(card.tier,5));if(!state.reduced)playCue(card.tier);}
-    else mix(.035);
-  }
-  const extra=card.depth>0n && t>=12 ? layerAt(t) : 0n;
-  if ((state.reduced && t>=.24) || (card.tier<6 && t>=tier.seconds) || (card.tier===6 && extra>card.depth)) { finish();return; }
-  if (card.tier===6 && !state.reduced) {
-    const phase=hiddenPhase(t);
-    if(phase!==active.phase || extra!==active.extra){
-      active.phase=phase;active.extra=extra;
-      $('phase').textContent=phase===5?`深层回响 · ${extra} / ${card.depth}`:chapterNames[phase];
-      $('stage').dataset.phase=phase<3?'quiet':phase===3?'warp':'bloom';
-      if(phase>=4 && !active.cueStarted){active.cueStarted=true;playCue(6);}
-      hiddenSound(phase,extra);
-    }
-  }
-  drawScene(now);frame=requestAnimationFrame(animate);
-}
-function perform(cards,demo) {
-  if(active)return;
-  const card=cards.reduce((best,item)=>stronger(item,best)?item:best);
-  if(soundOn){enableAudio();if(bed.paused)startBed();}
-  const delay=beatDelay();
-  if(!state.reduced)tone(196,294,0,Math.min(.55,Math.max(.12,delay+.06)),.05,'sine',true);
-  active={card,cards,demo,started:performance.now()+delay*1000,phase:-1,extra:0n};
-  busy(true);
-  $('stage-mode').textContent=demo?'演出试看':'正在观测';
-  $('stage-tier').textContent=demo?'演出室':'信号接收中';$('stage-tier').style.color='';
-  $('stage-title').textContent=card.tier===6 && !state.reduced?'检测到异常引力':'正在解析光谱';
-  $('stage-line').textContent=demo?'该演出不会计入收藏':`${cards.length} 枚星体正在显影`;
-  $('phase').textContent='';
-  frame=requestAnimationFrame(animate);
-}
-function drawOnce() {
-  if (active) return;
-  const luckValue = state.luckReady ? state.luckBase * 2 : 0;
-  let card;
-  try {
-    card = drawCard(state.streak, randomInt, luckValue);
-    if (state.luckReady) state.luckBase = rollLuck();
-  } catch {
-    $('stage-line').textContent = '此浏览器无法读取随机数，请使用现代浏览器打开。';
-    return;
-  }
-  state.counts[card.id] = (state.counts[card.id] || 0) + 1;
-  state.total += 1;
-  state.streak = nextStreak(state.streak, card);
-  state.luckProgress = (state.luckProgress + 1) % 10;
-  state.luckReady = state.luckProgress === 0;
-  save();
-  updateOdds();
-  updateCollection();
-  perform([card], false);
-  if (luckValue) $('stage-line').textContent = `本次使用 ${luckValue} 点运气`;
-  else if (state.luckReady) $('stage-line').textContent = `运气翻倍至 ${state.luckBase * 2} 点，下一次观测生效`;
-}
-function button(label,action) {const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',action);return b;}
-$('tabs').append(...['全部',...tiers.map(t=>t.name)].map((name,i)=>{
-  const tab=button(name,()=>{filter=i-1;[...$('tabs').children].forEach((node,index)=>node.setAttribute('aria-pressed',index===i));updateCollection();});
-  tab.setAttribute('aria-pressed',i===0);return tab;
-}));
-function preview(card){if(active)return;$('observatory').scrollIntoView({block:'start',behavior:state.reduced?'instant':'smooth'});perform([card],true);}
-$('presets').append(...tiers.slice(0,6).map((tier,i)=>button(tier.name,()=>preview(makeCard(i,0)))));
-$('preview').addEventListener('click',()=>{
-  const value=$('depth').value.trim();
-  if(!/^[1-9]\d*$/.test(value)){ $('depth-error').textContent='请输入大于 0 的整数';return; }
-  $('depth-error').textContent='';preview(makeCard(6,BigInt(value)));
-});
-$('single').addEventListener('click',drawOnce);
-$('skip').addEventListener('click',()=>{const demo=active?.demo;finish();$(demo?'preview':'single').focus({preventScroll:true});});
-$('sound').addEventListener('click',()=>{
-  if(soundOn && !bed.paused){
-    soundOn=false;audioRevision++;bed.pause();stopCue();silence();reportAudio('音轨已暂停',false);return;
-  }
-  soundOn=true;enableAudio();startBed();
-});
-$('motion').addEventListener('click',()=>{state.reduced=!state.reduced;save();updateMotion();if(state.reduced && active)finish();});
-for(const [index,track] of music.entries()){
-  if(!track.beat || index>1)continue;
-  const item=document.createElement('option');item.value=index;item.textContent=track.title;$('track').append(item);
-}
-$('track').addEventListener('change',()=>{if(soundOn)enableAudio();changeTrack();});
-$('volume').addEventListener('input',()=>{
-  const playingCue = Boolean(cueSource) || !cue.paused;
-  const hiddenReveal = active?.card.tier===6 && active.revealing && !state.reduced;
-  mix(hiddenReveal ? (playingCue ? .05 : .035) : (playingCue ? .17 : 1));
-});
-writeCredits($('credits'));setPhoto(-1);mix();changeTrack();
-updateMotion();updateOdds();updateCollection();resize();
-</script>
+
+    <section class="console">
+      <button type="button" class="roll" id="btn-roll"><span class="roll-main">ROLL</span><span class="roll-sub">×1</span></button>
+      <div class="hud">
+        <div class="hud-item"><label>运气值</label><b id="hud-luck">--</b><small id="hud-luck-note">随机 1–50</small></div>
+        <div class="hud-item"><label>十抽进度</label><b id="hud-progress">0 / 10</b><div class="bar"><i id="bar-luck"></i></div></div>
+        <div class="hud-item"><label>概率保护</label><b id="hud-pity">0 / 9</b><div class="bar"><i id="bar-pity"></i></div></div>
+      </div>
+      <div class="audio-line">
+        <label>氛围曲目 <select id="track" aria-label="氛围曲目"></select></label>
+        <label>音量 <input id="volume" type="range" min="0" max="100" value="60" aria-label="音量"></label>
+        <span id="audio-status">按下 ROLL 后尝试播放音轨</span>
+      </div>
+    </section>
+  </main>
+
+  <section class="panel">
+    <div class="panel-head"><h2>最近发现</h2><small id="recent-note">尚无记录</small></div>
+    <div id="recent-card" class="recent-card"><div class="recent-empty">等待第一次观测</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>光环图鉴</h2><small id="archive-note"></small></div>
+    <div class="filters" id="filters" role="group" aria-label="按稀有度筛选"></div>
+    <div class="grid" id="collection"></div>
+    <p class="hint">点已发现的光环可装备到展示台，或重播它的专属揭晓演出。</p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>演出室</h2><small>试看不计入收藏</small></div>
+    <div class="presets" id="presets"></div>
+    <div class="demo-row"><label>星渊层数 <input type="text" id="depth" inputmode="numeric" value="1" autocomplete="off"></label><button type="button" id="btn-preview-hidden">试看隐藏演出</button><small class="error" id="depth-error" role="status"></small></div>
+  </section>
+
+  <details class="panel rules">
+    <summary>概率、规则与素材授权</summary>
+    <div class="odds-table" id="odds-table"></div>
+    <p>每一抽都是独立的密码学无偏随机抽样。连续 9 次未达到史诗后触发概率保护：普通档降低 10 个百分点，史诗档提高 10 个百分点，直到抽出史诗或更高。每轮随机获得 1–50 点运气；累计 10 次单抽后该值翻倍，并在下一抽以对应百分比进入「双倍稀有率池」（非普通档权重乘二，普通档吸收差额），消耗后重新掷出基础运气。</p>
+    <p>星渊整档基础概率为 <code>1 in 100,000,000</code>。命中后以公平随机逐层加深，恰好第 n 层的概率为 <code>1 in (100,000,000 × 2ⁿ)</code>，层数无上限，每层独立计入图鉴。收藏只保存在当前浏览器。</p>
+    <div id="credits"></div>
+  </details>
+
+  <footer class="footer"><span>星渊档案 · 实时光环观测</span><span>无付费 · 无账号 · 本机存档</span></footer>
+  <div class="sr" role="status" aria-live="polite" id="live"></div>
+</div>
+
+<script>window.AV = window.AV || {};</script>
+<script src="media.js"></script>
+<script src="score.js"></script>
+<script src="engine.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
 </body>
 </html>
