@@ -176,7 +176,7 @@ function load() {
       reduced:typeof s.reduced === 'boolean' ? s.reduced : matchMedia('(prefers-reduced-motion: reduce)').matches,
       equipped:typeof s.equipped === 'string' && CARD_ID.test(s.equipped) ? s.equipped : null,
       filter:Number.isInteger(s.filter) && s.filter >= -1 && s.filter <= 9 ? s.filter : -1,
-      lab:Boolean(s.lab),
+      lab:Boolean(s.lab), cheat:Boolean(s.cheat),
       auto:Boolean(s.auto),
       autoTarget:Number.isInteger(s.autoTarget) && s.autoTarget >= -1 && s.autoTarget <= 9 ? s.autoTarget : 2,
       autoSpeed:Number.isInteger(s.autoSpeed) && s.autoSpeed >= 0 && s.autoSpeed <= 2 ? s.autoSpeed : 0,
@@ -194,7 +194,7 @@ function load() {
     };
   } catch {
     return {counts:{}, ach:{}, total:0, streak:0, luckProgress:0, luckBase:rollLuck(), luckReady:false,
-      reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, equipped:null, filter:-1, lab:false,
+      reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, equipped:null, filter:-1, lab:false, cheat:false,
       auto:false, autoTarget:2, autoSpeed:0, autoRolls:0, tide:0, tides:0,
       dust:0, heat:0, milestone:0, wish:-1, bless:{luck:0, tide:0, rare:0, dust:0}, history:[]};
   }
@@ -596,7 +596,7 @@ function impact(tier) {
   flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
   if (tier < 3) return;
   stage.classList.remove('shake', 'shake-hard'); void stage.offsetWidth;
-  stage.classList.add(tier >= 6 ? 'shake-hard' : 'shake');
+  stage.classList.add(tier >= 4 ? 'shake-hard' : 'shake');
 }
 
 /* 升格反转：先伪装成低档，再一阶一阶「翻倍」亮出真实稀有度。 */
@@ -631,9 +631,10 @@ function startCutscene() {
   const ladder = active.ladder = escLadder(card.tier);
   active.escIndex = 0;
   stage.style.setProperty('--aura', t.color);
+  stage.dataset.tier = String(card.tier);
+  if (card.tier >= 4) stage.dataset.fever = '1'; else delete stage.dataset.fever;
   stage.dataset.phase = 'cut'; AV.engine.setPhase('cut');
   cutscene.hidden = false; cutscene.dataset.cut = String(t.cut);
-  cutscene.style.background = t.cut === 0 ? '#03040ac8' : '#03040a';
   cutFog.style.background = `radial-gradient(circle at 50% 50%, ${t.color} 0%, transparent 62%)`;
   cutStar.style.display = ''; cutStar.style.fontSize = t.cut === 0 ? '58px' : '';
   cutSymbol.style.display = t.cut >= 1 ? '' : 'none';
@@ -704,12 +705,14 @@ function animate(now) {
       if (deepest) AV.engine.burst(card.tier);
     }
   }
-  /* 神话及以上：真实主题曲的低频每冲上来一次就跟一发粒子/闪电，画面跟着音乐呼吸 */
-  if (card.tier >= 5 && !state.reduced && active.mode === 0) {
+  /* 全档位都有频谱脉冲，只是频率与规模按稀有度分级：低档点缀，高档连续轰炸 */
+  if (card.tier >= 2 && !state.reduced && active.mode === 0) {
+    const gap=[9999,9999,2200,1800,1400,900,720,560,440,340][card.tier];
+    const gate=[0,0,.46,.43,.4,.36,.34,.3,.27,.24][card.tier];
     const lv = AV.audio.levels();
-    if (Math.max(lv.bass, lv.rms * .8) > .36 && (!active.pulseAt || now - active.pulseAt > 760)) {
+    if (Math.max(lv.bass, lv.rms * .8) > gate && (!active.pulseAt || now - active.pulseAt > gap)) {
       active.pulseAt = now;
-      AV.engine.burst(Math.max(2, card.tier - 2));
+      AV.engine.burst(Math.max(1, card.tier - (card.tier >= 5 ? 2 : 1)));
     }
   }
   if ((state.reduced && t >= .28) || t >= runTime(card, active.mode)) { finish(); return; }
@@ -727,7 +730,7 @@ function finish() {
   if (!demo) { equip(card); renderRecent(card, odds); }
   else { plateRank.textContent = 'DEMO'; plateName.textContent = card.title; plateOdds.textContent = `试看 · ${odds.phrase}`; }
   $('live').textContent = demo ? `试看完成：${card.title}` : `抽到${tiers[card.tier].cn}光环 ${card.title}，${odds.phrase}`;
-  setTimeout(() => { if (!active) { stage.dataset.phase = 'idle'; AV.engine.setPhase('idle'); } }, 2600);
+  setTimeout(() => { if (!active) { stage.dataset.phase = 'idle'; AV.engine.setPhase('idle'); delete stage.dataset.fever; delete stage.dataset.tier; } }, 2600);
   setTimeout(() => { if (!active) announce.hidden = true; }, 4600);
   if (demo) return;
   if (state.tide > 0) { state.tide -= 1; if (state.tide === 0) endTide(); else { renderTide(); renderHUD(); renderOddsTable(); } }
@@ -883,6 +886,49 @@ labToggle.addEventListener('click', () => {
   if (++taps >= 7) { taps = 0; unlockLab(); }
   clearTimeout(tapTimer); tapTimer = setTimeout(() => { taps = 0; }, 1600);
 });
+/* 隐藏注入渠道：双击观测台标题才出现校验框；口令由字符码拼出，仓库里没有明文 */
+const GATE_PIN = String.fromCharCode(0x31, 0x34, 0x35, 0x31, 0x34);
+const gate = $('cheat-gate'), pin = $('cheat-pin'), cheatPanel = $('cheat-panel');
+function buildCheat() {
+  if (cheatPanel.dataset.ready) return;
+  cheatPanel.dataset.ready = '1';
+  const tierSel = document.createElement('select');
+  tiers.forEach((t, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = t.name; tierSel.append(o); });
+  tierSel.value = '6';
+  const mutSel = document.createElement('select');
+  MUTATIONS.forEach((m, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = i ? m.name : '无变异'; mutSel.append(o); });
+  const deep = document.createElement('input'); deep.type = 'number'; deep.min = '1'; deep.max = '999'; deep.value = '1';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '强制注入';
+  const l1 = document.createElement('label'); l1.append('档位', tierSel);
+  const l2 = document.createElement('label'); l2.append('层数', deep);
+  const l3 = document.createElement('label'); l3.append('变异', mutSel);
+  btn.addEventListener('click', () => {
+    const tier = Number(tierSel.value), mut = Number(mutSel.value);
+    const d = Math.max(1, Math.min(999, Math.floor(Number(deep.value) || 1)));
+    const card = makeCard(tier, tier >= 6 ? BigInt(d) : 0, mut);
+    const odds = tierOdds(card.tier, card);
+    state.counts[card.id] = (state.counts[card.id] || 0) + 1;
+    state.total += 1;
+    state.streak = nextStreak(state.streak, card);
+    pushHistory(card, odds, 0);
+    save(); renderHUD(); renderOddsTable(); renderCollection(); renderBless(); renderHistory(); checkAchievements();
+    toast(`注入完成 · ${tiers[tier].name} · ${card.title}`);
+    AV.audio.milestone();
+    perform(card, false, odds, 0, 0);
+  });
+  cheatPanel.append(l1, l2, l3, btn);
+}
+lab.querySelector('.panel-head h2').addEventListener('dblclick', () => {
+  if (!state.lab) return;
+  if (state.cheat) { buildCheat(); cheatPanel.hidden = false; return; }
+  gate.hidden = false; pin.focus();
+});
+$('btn-cheat-unlock').addEventListener('click', () => {
+  if (pin.value.trim() !== GATE_PIN) { pin.value = ''; toast('校验失败'); AV.audio.ui('deny'); return; }
+  state.cheat = true; save(); gate.hidden = true; buildCheat(); cheatPanel.hidden = false;
+  toast('注入通道已开启'); AV.audio.ui('wish');
+});
+pin.addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-cheat-unlock').click(); });
 AV.audio.statusSink(text => {
   $('audio-status').textContent = text;
   if (AV.audio.started) {

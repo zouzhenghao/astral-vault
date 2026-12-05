@@ -6,11 +6,13 @@ window.AV = window.AV || {};
 AV.audio = (function () {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   let ctx, master, comp, analyser, bedBus, cueBus, fxBus, scoreBus, bedEl, bedSrc;
-  let cueEl, cueSrc, cueBufferSrc;
+  let cueEl, cueSrc, cueBufferSrc, verbBus, verb;
   const cueBuffers = new Map();
   const voices = [];
+  const noiseVoices = [];
   const scoreVoices = [];
   const freq = new Uint8Array(64);
+  const specOut = new Uint8Array(32);
   const levelsOut = {bass:0, mid:0, high:0, rms:0};
   let on = true, started = false, trackIndex = bedTracks[0], volume = .6;
   let tidePrev = -1, cueToken = 0;
@@ -33,6 +35,20 @@ AV.audio = (function () {
       cueBus=ctx.createGain(); cueBus.gain.value=.7; cueBus.connect(master);
       fxBus=ctx.createGain(); fxBus.gain.value=.85; fxBus.connect(master);
       scoreBus=ctx.createGain(); scoreBus.gain.value=.68; scoreBus.connect(master);
+      /* 程序化混响：给高潮段与音效一层真实的空间纵深，不依赖外部 IR 文件 */
+      verbBus=ctx.createGain();verbBus.gain.value=.2;
+      verb=ctx.createConvolver();
+      const len=Math.floor(ctx.sampleRate*2.4), ir=ctx.createBuffer(2,len,ctx.sampleRate);
+      for(let ch=0;ch<2;ch++){
+        const d=ir.getChannelData(ch);
+        for(let i=0;i<len;i++){
+          const k=1-i/len;
+          d[i]=(Math.random()*2-1)*Math.pow(k,2.6)*(i<ctx.sampleRate*.012?i/(ctx.sampleRate*.012):1);
+        }
+      }
+      verb.buffer=ir;
+      verbBus.connect(verb);verb.connect(master);
+      cueBus.connect(verbBus);fxBus.connect(verbBus);scoreBus.connect(verbBus);
       bedEl=new Audio(); bedEl.loop=true; bedEl.preload='auto';
       bedSrc=ctx.createMediaElementSource(bedEl); bedSrc.connect(bedBus);
       cueEl=new Audio(); cueEl.preload='none';
@@ -112,6 +128,30 @@ AV.audio = (function () {
     if(!on||!ctx)return;
     if(typeof sample==='function') sample(ctx,fxBus,name,amount,delay,rate);
   }
+  /* 噪声扫频：带通/低通可切换，是所有「风声、能量涌动、冲击气浪」的底层 */
+  function noise(dur=.8,gain=.1,delay=0,freq=1200,q=.8,type='bandpass'){
+    if(!on||!ctx)return;
+    const at=ctx.currentTime+delay;
+    const len=Math.max(1,Math.floor(ctx.sampleRate*dur));
+    const buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    const src=ctx.createBufferSource();src.buffer=buf;
+    const filter=ctx.createBiquadFilter();filter.type=type;filter.frequency.setValueAtTime(freq,at);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(60,freq*.22),at+dur);
+    filter.Q.value=q;
+    const amp=ctx.createGain();
+    amp.gain.setValueAtTime(.0001,at);
+    amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain),at+dur*.18);
+    amp.gain.exponentialRampToValueAtTime(.0001,at+dur);
+    src.connect(filter);filter.connect(amp);amp.connect(fxBus);
+    src.start(at);src.stop(at+dur+.02);
+    noiseVoices.push(src);
+    src.onended=()=>{try{src.disconnect();filter.disconnect();amp.disconnect();}catch{}
+      const i=noiseVoices.indexOf(src);if(i>=0)noiseVoices.splice(i,1);};
+  }
+  /* 底鼓与次低频：震撼感主要来自这两层的物理下潜 */
+  function kick(delay=0,gain=.2){ tone(145,42,delay,.38,gain,'sine',false); }
+  function sub(delay=0,dur=1.8,gain=.16,hz=48){ tone(hz,hz*.62,delay,dur,gain,'triangle',true); }
   /* 频谱能量（0–1），供画面做音频可视化 */
   function levels(){
     if(!analyser||!on){ levelsOut.bass=levelsOut.mid=levelsOut.high=levelsOut.rms=0; return levelsOut; }
@@ -123,6 +163,17 @@ AV.audio = (function () {
     levelsOut.bass=b/(8*255); levelsOut.mid=m/(20*255); levelsOut.high=h/(28*255);
     levelsOut.rms=(levelsOut.bass*.5+levelsOut.mid*.3+levelsOut.high*.2);
     return levelsOut;
+  }
+  /* 32 段实时频谱：画面用它画环形频谱与粒子脉冲 */
+  function spectrum(){
+    if(!analyser||!on){specOut.fill(0);return specOut;}
+    analyser.getByteFrequencyData(freq);
+    for(let i=0;i<32;i++){
+      const lo=Math.floor(i*i/20), hi=Math.max(lo+1,Math.floor((i+1)*(i+1)/20));
+      let peak=0;for(let j=lo;j<Math.min(64,hi);j++) peak=Math.max(peak,freq[j]);
+      specOut[i]=peak;
+    }
+    return specOut;
   }
 
   /* ---------- 界面与流程音效 ---------- */
@@ -137,10 +188,14 @@ AV.audio = (function () {
   /* 蓄力：揭晓前的上滑音，时长跟随踩拍延迟 */
   function riser(seconds){
     if(!on||!ctx||seconds<=0)return;
-    const d=Math.max(.18,Math.min(2,seconds));
-    tone(98,392,0,d,.07,'sawtooth',true);
-    tone(196,784,0,d,.05,'triangle',true);
-    sfx('wind',.1,0); sfx('data',.08,d*.5);
+    const d=Math.max(.18,Math.min(2.2,seconds));
+    tone(98,392,0,d,.075,'sawtooth',true);
+    tone(196,784,0,d,.055,'triangle',true);
+    tone(392,1568,d*.18,d*.82,.028,'sine',true);
+    noise(d,.075,0,5200,1.2);
+    sub(0,d,.09,36);
+    sfx('wind',.13,0); sfx('data',.09,d*.42); sfx('thruster',.07,d*.72);
+    for(let i=0;i<4;i++) sfx('tick',.045+i*.01,d*(.25+i*.18));
   }
   function dust(n=1){
     if(!on||!ctx)return;
@@ -173,7 +228,10 @@ AV.audio = (function () {
   function preRoll(){
     if(!on||!ctx)return;
     tone(196,294,0,.3,.045,'sine',true);
-    sfx('confirmation',.13,0);
+    tone(392,588,.06,.24,.025,'triangle',true);
+    noise(.34,.035,0,3200,1.1);
+    sub(0,.26,.045,60);
+    sfx('confirmation',.13,0); sfx('blip',.07,.05);
   }
   /* 揭晓：采样层数随档位递增，越稀有越密集 */
   function reveal(tier,seconds,mut=0){
@@ -189,6 +247,11 @@ AV.audio = (function () {
     if(tier>=7){ sfx('hum2',.2,0); sfx('laser',.16,.4); }
     if(tier>=8){ sfx('rift',.26,.1); sfx('slam',.22,.35); }
     if(tier>=9){ sfx('surge',.3,0); [0,7,12,19].forEach((n,i)=>tone(130*2**(n/12),130*2**(n/12),.2+i*.12,2.4,.06,'triangle',true)); }
+    /* 冲击核心：底鼓 + 次低频下潜 + 气浪噪声，三档以上逐层加码 */
+    if(tier>=2){ kick(.02,.13+tier*.018); noise(.5+tier*.08,.05+tier*.012,0,2600+tier*400,1.1); }
+    if(tier>=4){ sub(.04,1.8+tier*.12,.12+tier*.012,52); sfx('boom2',.24,.04); }
+    if(tier>=6){ kick(.26,.24); sub(.28,2.4,.2,38); noise(1.4,.12,.12,6200,1.4); }
+    if(tier>=8){ kick(.44,.28); sub(.46,3,.22,32); noise(2.2,.16,.3,8200,1.6); }
     /* 神话及以上改用授权原曲剪出的真实高潮段，合成乐句只留给下层档位，避免互相打架。 */
     if(tier<5 && typeof playRevealScore==='function' && seconds>0)
       playRevealScore(tier,(hz,e,d,dur,g,type,swell)=>tone(hz,e,d,dur,g,type,swell,scoreBus),seconds);
@@ -196,22 +259,38 @@ AV.audio = (function () {
     if(tier>=4) cue(tier);
     if(mut>0) mutation(mut);
   }
-  /* 神话及以上：在真实主题曲上叠加密度递增的节奏重音，越高档越燃 */
+  /* 神话及以上：在真实主题曲上叠一整套「乐队」——底鼓、次低频、琶音、气浪与采样重音 */
   function epicAccents(tier, seconds){
     if(!on||!ctx||seconds<=0)return;
-    const hits=[0,4,6,9,13][tier-5] ?? 13;
+    const bpm=[0,0,0,0,0,132,138,146,152,160][tier]||140;
+    const beat=60/bpm;
+    const steps=Math.floor(seconds/beat);
     const names=['clang','shimmer','laser','bell','impact','boom','surge','slam'];
-    for(let i=0;i<hits;i++){
-      const at=(i+.62)*seconds/hits;
-      sfx(names[(i+tier)%names.length],.09+Math.min(.11,tier*.013),at,1+(i%3)*.025);
+    /* 贯穿全曲的次低频衬底：越高档越厚 */
+    sub(.05,seconds-.1,.05+(tier-5)*.012,44+(tier-5)*3);
+    for(let i=0;i<steps;i++){
+      const at=i*beat;
+      /* 四拍循环的底鼓，重拍更狠 */
+      if(i%4===0 || tier>=8){
+        kick(at,i%4===0?.16+(tier-5)*.018:.075);
+        sfx(i%8===0?'boom':'impact',.055+(tier-5)*.01,at);
+      }
+      if(i%2===1) sfx('tick',.035,at,1.02);
+      /* 每两拍一层采样重音，密度随档位递增 */
       if(i%2===0){
-        const base=98*(1+(i%5));
-        tone(base,base*.5,at,.55,.04,'triangle',true);
+        sfx(names[(i/2+tier)%names.length],.075+(tier-5)*.012,at,1+(i%3)*.025);
       }
-      if(tier>=8 && i%3===0){
-        const hz=523.25*2**((i%5)/12);
-        tone(hz,hz,at,.75,.026,'sine',true);
+      /* 琶音级联：越高档音区越密 */
+      if(i%4===0){
+        const root=261.63*2**(((tier-5)*2)/12);
+        [0,4,7,12,16].slice(0,3+(tier-5)).forEach((n,j)=>{
+          const hz=root*2**(n/12);
+          tone(hz,hz*1.005,at+j*.055,.6,.024+(tier-5)*.004,'sine',true);
+        });
       }
+      /* 每 8 拍一次气浪扫频，给长段落持续的推进感 */
+      if(i%8===4) noise(1.1,.06+(tier-5)*.012,at,4200+(tier-5)*700,1.3);
+      if(tier>=8 && i%8===6) noise(.55,.085,at,7200,1.5);
     }
   }
   /* 变异加冕：高音区琶音 + 闪烁，越稀有的变异层数越多 */
@@ -252,9 +331,10 @@ AV.audio = (function () {
     [0,4,7,12].forEach((n,i)=>tone(392*2**(n/12)*(1+step*.09),392*2**(n/12),i*.035,.55,.035+step*.008,'sine',true));
     if(step>=2) sfx('impact',.12+step*.03,.04);
     if(step>=3) sfx('boom',.12+step*.02,.08);
+    if(step>=2){ kick(.02,.09+step*.015); noise(.45,.035+step*.01,0,3600,1.2); }
     if(step>=4) sfx('collapse',.2,.06);
-    if(step>=5) sfx('rumble',.18,.02);
-    if(step>=6) { sfx('rift',.26); tone(49,29,0,1.5,.24,'triangle'); }
+    if(step>=5){ sfx('rumble',.18,.02); sub(.04,1.3,.11,44); }
+    if(step>=6) { sfx('rift',.26); tone(49,29,0,1.5,.24,'triangle'); noise(.9,.1,.05,6400,1.4); }
   }
   async function cue(tier){
     if(!on||!ctx)return;
@@ -290,6 +370,8 @@ AV.audio = (function () {
     /* 第 0 章「临界静默」必须真的安静：否则会掉进下面的「深层回响」分支，一开场就放全套音效 */
     if(phase<=0)return;
     const gain=1+(tier-6)*.16;
+    if(phase>=2) noise(.55+(tier-6)*.12,.035*gain,0,2800+(tier-6)*500,1.2);
+    if(phase>=4){ sub(0,1.7,.085*gain,40); kick(.12,.1*gain); }
     if(phase===1){sfx('engine',.2*gain);sfx('wind',.14*gain);tone(48,93,0,2,.2*gain,'triangle',true);tone(190,77,.17,1.7,.12*gain,'sine',true);return;}
     if(phase===2){sfx('rift',.28*gain);sfx('collapse',.2*gain,.1);sfx('slam',.16*gain,.2);tone(145,34,0,1.4,.24*gain,'triangle');[541,807,1223,1847].forEach((h,i)=>tone(h,h*.63,i*.07,.47,.06*gain,'triangle'));return;}
     if(phase===3){sfx('surge',.3*gain);sfx('thruster',.2*gain,.1);for(let i=0;i<9;i++)tone(90+i*55,245+i*117,i*.14,.73,.09*gain,'triangle',true);return;}
@@ -306,6 +388,8 @@ AV.audio = (function () {
     stopCue();
     for(const o of voices.slice()){try{o.stop();}catch{}}
     voices.length=0;
+    for(const n of noiseVoices.slice()){try{n.stop();}catch{}}
+    noiseVoices.length=0;
     if(typeof stopSamples==='function') stopSamples();
   }
   function stopAll(){
@@ -337,7 +421,7 @@ AV.audio = (function () {
     document.addEventListener('pointerdown', unlock, {passive:true});
     document.addEventListener('keydown', unlock);
   }
-  return {statusSink,enable,toggle,setTrack,nextBed,setVolume,beatDelay,levels,ui,riser,dust,combo,bless,milestone,heat,
+  return {statusSink,enable,toggle,setTrack,nextBed,setVolume,beatDelay,levels,spectrum,ui,riser,dust,combo,bless,milestone,heat,
     preRoll,reveal,mutation,escalate,cue,hiddenPhase,tide,stopTransient,stopScore,stopAll,
     get on(){return on;}, get ready(){return !!ctx;}, get started(){return started;},
     get track(){return trackIndex;}};
