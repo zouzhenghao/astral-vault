@@ -13,10 +13,10 @@ const tiers = [
   {name:'星云', rank:'EPIC',         cn:'史诗', color:'#c597ff', weight:25_000_000_000_000_000n,  seconds:8,    glyph:'✺', names:['潮汐云','紫雾核','脉冲花'],                score:'猎户座来信', cut:1},
   {name:'恒星', rank:'LEGENDARY',    cn:'传说', color:'#ffc66f', weight:4_500_000_000_000_000n,   seconds:14,   glyph:'☉', names:['金冕','双日','焰心'],                     score:'日冕序曲',   cut:2},
   {name:'奇点', rank:'MYTHIC',       cn:'神话', color:'#ff819c', weight:499_989_989_989_999n,     seconds:20,   glyph:'◉', names:['无光眼','坍缩门','逆轨环'],                score:'Rynos Theme',       cut:2},
-  {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:10_000_000_000n,          seconds:30,   glyph:'✷', names:[], score:'Aggressor', cut:3, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'], times:[0,2.4,7,11.8,18.6]},
-  {name:'永夜', rank:'ETERNAL',      cn:'永夜', color:'#9fb8ff', weight:10_000_000n,              seconds:38,   glyph:'❂', names:[], score:'Clash Defiant', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临'], times:[0,2.8,8.4,14,22,30]},
+  {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:10_000_000_000n,          seconds:30,   glyph:'✷', names:[], score:'Magistar', cut:3, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'], times:[0,2.4,7,11.8,18.6]},
+  {name:'永夜', rank:'ETERNAL',      cn:'永夜', color:'#9fb8ff', weight:10_000_000n,              seconds:38,   glyph:'❂', names:[], score:'Final Battle of the Dark Wizards', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临'], times:[0,2.8,8.4,14,22,30]},
   {name:'寂灭', rank:'ABYSSAL',      cn:'寂灭', color:'#ff739f', weight:10_000n,                  seconds:48,   glyph:'◍', names:[], score:'Killers', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声'], times:[0,3.2,9.6,16,25.2,34,41]},
-  {name:'终焉', rank:'OMEGA',        cn:'终焉', color:'#fff0c4', weight:1n,                        seconds:60,   glyph:'✶', names:[], score:'Call to Adventure', cut:5, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声','终焉之环'], times:[0,3.8,11.2,18.8,29.4,39.6,48.2,55]}
+  {name:'终焉', rank:'OMEGA',        cn:'终焉', color:'#fff0c4', weight:1n,                        seconds:60,   glyph:'✶', names:[], score:'Corruption', cut:5, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声','终焉之环'], times:[0,3.8,11.2,18.8,29.4,39.6,48.2,55]}
 ];
 /* 变异：与档位独立判定，再把该卡的概率分母乘以对应倍数。 */
 const MUTATIONS = [

@@ -34,7 +34,7 @@
 | 音频可视化 | AnalyserNode 把真实频谱喂给着色器：低频推光晕、中频推环带、高频推射线 |
 | 演出室 | 默认隐藏的彩蛋观测台：Konami 码 `↑↑↓↓←→←→BA` 或连点页脚 ✧ 七次解锁 |
 
-素材全部由本项目自行整合并标注授权：10 张 ESA/Hubble 真实天体照片、14 首 Kevin MacLeod 配乐（3 首氛围曲 + 6 首高潮曲 + 5 首神话以上专属主题曲高潮段）、29 个 Kenney CC0 音效、原创循环 GIF，以及**自制程序化实时光环引擎与前五档原创乐句**（授权零风险）。
+素材全部由本项目自行整合并标注授权：10 张 ESA/Hubble 真实天体照片、15 首 Kevin MacLeod 配乐（4 首氛围曲含纯人声 + 6 首高潮曲 + 5 首神话以上专属主题曲高潮段，其中 3 首含合唱/人声）、29 个 Kenney CC0 音效、原创循环 GIF，以及**自制程序化实时光环引擎与前五档原创乐句**（授权零风险）。
 
 ---
 
@@ -76,10 +76,12 @@
 **主题曲至少 30 秒，越稀有越长**。尘埃—恒星五档为实时合成的原创乐句；**神话及以上改为授权原曲剪出的真实高潮段**，越高档越燃：
 
 - 神话 · 奇点：**Rynos Theme**（30 s，30 s 起）
-- 隐藏 · 星渊：**Aggressor**（40 s，133 s 起）
-- 永夜：**Clash Defiant**（50 s，76 s 起）
-- 寂灭：**Killers**（62 s，166 s 起）
-- 终焉：**Call to Adventure**（76 s，162 s 起）
+- 隐藏 · 星渊：**Magistar**（40 s，43 s 起，合唱 + 铜管）
+- 永夜：**Final Battle of the Dark Wizards**（50 s，78 s 起，史诗合唱）
+- 寂灭：**Killers**（62 s，166 s 起，合唱 + 管弦）
+- 终焉：**Corruption**（76 s，83 s 起，战鼓 + 合唱）
+
+神话中的 **Rynos Theme** 与寂灭的 **Killers** 保留器乐质感，其余三档为明显的人声/合唱曲目，形成「器乐 → 人声」交替的听感。氛围曲还新增可切换的纯人声 **Virtutes Vocis**（无歌词，11 世纪圣咏风格）。
 
 全部为 Kevin MacLeod / incompetech.com 的 CC BY 4.0 曲目，取能量最高的一段，做淡入淡出与响度统一（112 kbps，单曲 0.4–1.1 MB）。神话以上还叠加随档位加密的真实采样重音，画面用实时频谱低频触发额外粒子爆发与闪电；下一抽开始时停止，背景乐随即恢复。升格反转会先展示较低档位，再逐阶放大倍率。
 
@@ -170,7 +172,7 @@
 | `index.html` | 页面结构：展示台、控制台、最近发现、图鉴、统计成就、规则、彩蛋观测台 |
 | `aura.css` | 全新 UI：深色宇宙 + 霓虹，移动优先，分级开场、变异徽章、星潮与响应式 |
 | `engine.js` | **实时光环引擎**：原生 WebGL 逐帧生成星尘视差、fbm 域扭曲吸积盘、12 层环带、双旋向射线、日冕、引力视界、深层螺旋臂、三重冲击波与常驻色散；Canvas 2D 叠加 **32 段环形频谱**、反向旋转能量弧、带拖尾的轨道粒子、流星雨、分叉闪电、粒子爆裂与碎片冲击波；着色器由实时频段驱动；无 WebGL 时完整 2D 回退 |
-| `audio.js` | Web Audio 混音总线：3 首氛围曲媒体时钟与踩拍、29 个采样音效、UI / 蓄力 / 连击 / 星尘 / 祝福 / 里程碑音效、前五档合成乐句、变异加冕音、星潮切换、11 首授权曲目、压缩器、**程序化卷积混响**、次低频下潜、噪声扫频、分级鼓组与 **AnalyserNode 32 段频谱输出** |
+| `audio.js` | Web Audio 混音总线：4 首氛围曲（含纯人声）媒体时钟与踩拍、29 个采样音效、UI / 蓄力 / 连击 / 星尘 / 祝福 / 里程碑音效、前五档合成乐句、变异加冕音、星潮切换、12 首授权曲目、压缩器、**程序化卷积混响**、次低频下潜、噪声扫频、分级鼓组与 **AnalyserNode 32 段频谱输出** |
 | `score.js` | 前五档原创乐句数据（BPM / 旋律 / 和弦 / 音色）、实时合成器与十档主题曲时长表 |
 | `game.js` | 概率池、无偏抽样、变异、祝福、存档、抽取流程、演出编排、自动观测、星潮、统计成就、星尘与热度、愿望单、观测记录、装备与图鉴 |
 | `media.js` | 素材表与署名渲染 |
@@ -188,7 +190,7 @@
 | 类别 | 来源 | 许可 |
 |---|---|---|
 | 10 张真实天体照片 | ESA/Hubble（创生之柱、M51、蝴蝶星云、猎户座、船底座、Westerlund 2、触须星系、引力透镜类星体、暗物质碰撞、Trumpler 14） | CC BY 4.0，页面内逐张署名并链接原页 |
-| 14 首配乐 | Kevin MacLeod / incompetech.com（氛围曲 Floating Cities、Galactic Rap、Lightless Dawn；高潮曲 Inspired、Martian Cowboy、Lost Frontier、Impact Prelude、Heroic Age、Black Vortex；神话以上专属高潮段 Rynos Theme、Aggressor、Clash Defiant、Killers、Call to Adventure） | CC BY 4.0，保留 ISRC 与署名 |
+| 15 首配乐 | Kevin MacLeod / incompetech.com（氛围曲 Floating Cities、Galactic Rap、Lightless Dawn、Virtutes Vocis；高潮曲 Inspired、Martian Cowboy、Lost Frontier、Impact Prelude、Heroic Age、Black Vortex；神话以上专属高潮段 Rynos Theme、Magistar、Final Battle of the Dark Wizards、Killers、Corruption） | CC BY 4.0，保留 ISRC 与署名 |
 | 29 个音效采样 | Kenney *Sci-Fi Sounds*（原始归档见 `sci-fi-source.zip`） | CC0 1.0 |
 | 循环星流动图 | `media/stellar-current.gif`，由 `make-motion.py` 生成 | 本项目原创 |
 | 光环、粒子、星尘、变异光效、乐句 | `engine.js` / `score.js` 程序化实时生成 | 本项目原创，无第三方授权问题 |

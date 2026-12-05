@@ -64,12 +64,15 @@ Black Vortex · ISRC USUAN1300037 · https://incompetech.com/music/royalty-free/
 
 Mythic-and-above dedicated theme music (climax excerpts, played from 0 s):
 Rynos Theme (MYTHIC, 30 s excerpt) · ISRC USUAN1600016 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600016 · local media/epic-mythic.mp3
-Aggressor (TRANSCENDENT, 40 s excerpt) · ISRC USUAN1700051 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700051 · local media/epic-transcendent.mp3
-Clash Defiant (ETERNAL, 50 s excerpt) · ISRC USUAN1600003 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600003 · local media/epic-eternal.mp3
-Killers (ABYSSAL, 62 s excerpt) · ISRC USUAN1600024 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600024 · local media/epic-abyssal.mp3
-Call to Adventure (OMEGA, 76 s excerpt) · ISRC USUAN1300022 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300022 · local media/epic-omega.mp3
+Magistar (TRANSCENDENT, 40 s excerpt, choir) · ISRC USUAN1900003 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900003 · local media/epic-transcendent.mp3
+Final Battle of the Dark Wizards (ETERNAL, 50 s excerpt, choir) · ISRC USUAN1500085 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500085 · local media/epic-eternal.mp3
+Killers (ABYSSAL, 62 s excerpt, choir) · ISRC USUAN1600024 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600024 · local media/epic-abyssal.mp3
+Corruption (OMEGA, 76 s excerpt, choir) · ISRC USUAN1600004 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600004 · local media/epic-omega.mp3
 
-Lightless Dawn, Impact Prelude, Heroic Age and Black Vortex were trimmed and re-encoded (112 kbps MP3, short fade in/out) from the originals; the other files are unmodified local copies. The five mythic-and-above files are derived from the originals by cutting the highest-energy window (chosen by measured RMS envelope), applying a 0.35 s fade-in and a 1.4 s fade-out, loudness-normalising to -16 LUFS and re-encoding at 112 kbps stereo MP3. No melody or composition was altered.
+Optional vocal ambient bed:
+Virtutes Vocis (150 s excerpt, unworded voice) · ISRC USUAN1100800 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100800 · local media/vocal-ambient.mp3
+
+Lightless Dawn, Impact Prelude, Heroic Age and Black Vortex were trimmed and re-encoded (112 kbps MP3, short fade in/out) from the originals; the other files are unmodified local copies. The five mythic-and-above files are derived from the originals by cutting the highest-energy window (chosen by measured RMS envelope), applying a 0.35 s fade-in and a 1.4 s fade-out, loudness-normalising to -16 LUFS and re-encoding at 112 kbps stereo MP3. Virtutes Vocis is a 150 s ambient excerpt faded over 1.2 s and normalised to -18 LUFS / 96 kbps. No melody or composition was altered.
 Artist licensing FAQs and visibility guidance: https://incompetech.com/music/royalty-free/faq.html
 
 SOUND EFFECTS
