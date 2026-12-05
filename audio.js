@@ -384,8 +384,9 @@ AV.audio = (function () {
     if(tier>=9){ [0,7,12,19,24].forEach((n,i)=>tone(523*2**(n/12),523*2**(n/12),i*.11,2.2,.04*gain,'sine',true)); sfx('boom',.22*gain); }
     tone(88,41,0,.7,.16*gain,'triangle');
   }
-  function stopTransient(){
-    stopCue();
+  /* keepCue：标准模式的神话以上演出结束后让真实主题曲继续放到剪辑末段，下一抽再切 */
+  function stopTransient(keepCue=false){
+    if(!keepCue) stopCue();
     for(const o of voices.slice()){try{o.stop();}catch{}}
     voices.length=0;
     for(const n of noiseVoices.slice()){try{n.stop();}catch{}}

@@ -316,7 +316,9 @@ code{font:12px/1.5 var(--mono);color:var(--gold)}
 .lab[hidden]{display:none}
 .sigil{margin-left:auto;width:26px;height:26px;padding:0;border:0;background:none;color:#5b6175;font-size:14px;line-height:1;cursor:pointer;opacity:.45;transition:opacity .25s,color .25s,transform .25s}
 .sigil:hover,.sigil[aria-pressed="true"]{opacity:1;color:var(--aura,#b79bff);transform:rotate(90deg)}
-/* 双重隐藏：双击观测台标题才出现校验框，通过后才有注入面板 */
+/* 双重隐藏：观测台标题栏的 ⋯ 或双击标题栏才出现校验框，通过后才有注入面板 */
+.cheat-trigger{font:12px/1 var(--mono);min-height:24px;padding:0 8px;margin-left:2px;color:#6b6f8c;background:transparent;border:1px solid #2a2f4c;opacity:.55}
+.cheat-trigger:hover{color:var(--aura);opacity:1}
 .cheat-gate{display:flex;gap:6px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px dashed #2a2f4c}
 .cheat-gate input{width:92px;background:#080a14;color:#cfc9e4;border:1px solid #2a2f4c;border-radius:6px;padding:6px;letter-spacing:.3em}
 .cheat-btn{font-size:10px;min-height:30px;padding:0 10px;color:#c9a9ff;border-color:#5b417f}

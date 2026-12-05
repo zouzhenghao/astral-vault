@@ -226,13 +226,22 @@ const stage=$('stage'), sky=$('sky'), plateRank=$('plate-rank'), plateName=$('pl
 
 /* ---------- 提示 ---------- */
 let toastTimer = 0;
-function toast(text) {
+const toastQueue = [];
+function drainToast() {
+  if (toastTimer) return;
+  const text = toastQueue.shift();
+  if (!text) return;
   const el = $('toast');
   el.textContent = text; el.hidden = false;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3400);
   $('live').textContent = text;
+  toastTimer = setTimeout(() => {
+    toastTimer = 0;
+    if (toastQueue.length) drainToast(); else el.hidden = true;
+  }, toastQueue.length ? 1800 : 3400);
 }
+/* 同一抽可能同时触发成就、愿望、里程碑；排队显示，避免最后一条把前面的提示吃掉。 */
+function toast(text) { toastQueue.push(text); if (toastQueue.length > 8) toastQueue.shift(); drainToast(); }
 
 /* ---------- 渲染 ---------- */
 function setStagePhoto(tier) {
@@ -243,6 +252,8 @@ function setStagePhoto(tier) {
 function auraOf(card) {
   const t = tiers[card.tier];
   return {tier:card.tier, variant:card.depth ? Number(card.depth % 13n) : card.variant, mut:card.mut,
+    /* 之前漏传 depth，着色器里的深层螺旋臂 u_depth 永远是 0；视觉层封顶 64 防止极端层数转飞。 */
+    depth:card.depth ? Math.min(64, Number(card.depth)) : 0,
     glyph:t.glyph, color:t.color};
 }
 function equip(card) {
@@ -374,7 +385,8 @@ function renderFilters() {
 function renderPresets() {
   presets.replaceChildren(...tiers.map((t, i) => {
     const b = document.createElement('button'); b.type = 'button';
-    b.textContent = `${t.name} · ${revealScores[i].name}`;
+    /* 5 档以上已换成授权真实曲目，不能再显示旧合成乐句名 */
+    b.textContent = `${t.name} · ${t.score}`;
     b.style.setProperty('--tier', t.color);
     b.addEventListener('click', () => preview(makeCard(i, i >= 6 ? 1n : 0, Number($('lab-mut').value))));
     return b;
@@ -721,8 +733,9 @@ function animate(now) {
 function finish() {
   if (!active) return;
   cancelAnimationFrame(frame);
-  AV.audio.stopTransient();
-  const {card, demo, odds, mode} = active; active = null;
+  const {card, demo, odds, mode} = active;
+  AV.audio.stopTransient(card.tier >= 5 && mode === 0 && !demo);
+  active = null;
   cutscene.hidden = true; beam.hidden = true;
   AV.engine.setCharge(0);
   stage.dataset.phase = 'reveal'; AV.engine.setPhase('reveal');
@@ -758,7 +771,8 @@ function perform(card, demo, odds, delay, mode = 0) {
 }
 function drawOnce() {
   if (active) return;
-  AV.audio.stopScore();
+  /* 上一抽若保留了神话以上主题曲，在这里统一切断，避免两首歌叠在一起 */
+  AV.audio.stopTransient(); AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
   if (state.tide === 0 && randomInt(100) < tideChance()) startTide();
   const tide = state.tide > 0;
@@ -805,7 +819,7 @@ function drawOnce() {
 }
 function preview(card) {
   if (active) return;
-  AV.audio.stopScore();
+  AV.audio.stopTransient(); AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
   stage.scrollIntoView({block:'center', behavior:state.reduced ? 'instant' : 'smooth'});
   perform(card, true, tierOdds(card.tier, card), 0, 0);
@@ -870,11 +884,14 @@ addEventListener('keydown', e => {
 /* 彩蛋序列：↑ ↑ ↓ ↓ ← → ← → B A。也可连点页脚标记 7 次。 */
 const KONAMI = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
 let combo = 0, taps = 0, tapTimer = 0;
-function unlockLab() {
-  state.lab = !state.lab; save(); applyLab();
-  $('live').textContent = state.lab ? '观测台已解锁' : '观测台已隐藏';
-  if (state.lab) lab.scrollIntoView({block:'center', behavior:state.reduced ? 'instant' : 'smooth'});
+/* Konami 码只负责解锁，不再把已解锁的观测台误关掉；页脚标记才是开关。 */
+function setLab(v) {
+  state.lab = v; save(); applyLab();
+  $('live').textContent = v ? '观测台已解锁' : '观测台已隐藏';
+  if (v) lab.scrollIntoView({block:'center', behavior:state.reduced ? 'instant' : 'smooth'});
 }
+function unlockLab() { if (!state.lab) setLab(true); }
+function toggleLab() { setLab(!state.lab); }
 addEventListener('keydown', e => {
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
@@ -883,7 +900,7 @@ addEventListener('keydown', e => {
   if (combo === KONAMI.length) { combo = 0; unlockLab(); }
 });
 labToggle.addEventListener('click', () => {
-  if (++taps >= 7) { taps = 0; unlockLab(); }
+  if (++taps >= 7) { taps = 0; toggleLab(); }
   clearTimeout(tapTimer); tapTimer = setTimeout(() => { taps = 0; }, 1600);
 });
 /* 隐藏注入渠道：双击观测台标题才出现校验框；口令由字符码拼出，仓库里没有明文 */
@@ -918,11 +935,21 @@ function buildCheat() {
   });
   cheatPanel.append(l1, l2, l3, btn);
 }
-lab.querySelector('.panel-head h2').addEventListener('dblclick', () => {
+const labHead = lab.querySelector('.panel-head');
+function openGate() {
   if (!state.lab) return;
   if (state.cheat) { buildCheat(); cheatPanel.hidden = false; return; }
   gate.hidden = false; pin.focus();
-});
+}
+/* 双击标题栏任意位置，或点标题栏右侧几乎不显眼的 ⋯，都能打开校验框；移动端支持双击轻触。 */
+labHead.addEventListener('dblclick', openGate);
+labHead.addEventListener('click', e => { if (e.target.closest('#cheat-trigger')) openGate(); });
+let lastTap = 0;
+labHead.addEventListener('touchend', e => {
+  const now = Date.now();
+  if (now - lastTap < 380) { e.preventDefault(); openGate(); }
+  lastTap = now;
+}, {passive:false});
 $('btn-cheat-unlock').addEventListener('click', () => {
   if (pin.value.trim() !== GATE_PIN) { pin.value = ''; toast('校验失败'); AV.audio.ui('deny'); return; }
   state.cheat = true; save(); gate.hidden = true; buildCheat(); cheatPanel.hidden = false;
