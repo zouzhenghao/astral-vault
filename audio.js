@@ -5,7 +5,7 @@
 window.AV = window.AV || {};
 AV.audio = (function () {
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  let ctx, master, comp, analyser, bedBus, cueBus, fxBus, scoreBus, bedEl, bedSrc;
+  let ctx, master, comp, analyser, bedBus, bedOut, cueBus, fxBus, scoreBus, bedEl, bedSrc;
   let cueEl, cueSrc, cueBufferSrc, verbBus, verb;
   /* 压缩字节与解码后的 PCM 分开缓存：后台只下载 mp3，避免一次性把 11 首曲子解成数百 MB AudioBuffer */
   const cueData = new Map(), decodedCues = new Map(), decoding = new Map();
@@ -32,7 +32,9 @@ AV.audio = (function () {
       comp.threshold.value=-14; comp.knee.value=10; comp.ratio.value=14;
       analyser = ctx.createAnalyser(); analyser.fftSize = 128; analyser.smoothingTimeConstant = .78;
       master.connect(comp); comp.connect(ctx.destination); comp.connect(analyser);
-      bedBus=ctx.createGain(); bedBus.gain.value=.55; bedBus.connect(master);
+      /* 背景乐走独立 bedOut 直连压缩器：仪式静默压 master 时它仍持续播放，只被压低不中断 */
+      bedOut=ctx.createGain(); bedOut.gain.value=.55*volume; bedOut.connect(comp);
+      bedBus=ctx.createGain(); bedBus.gain.value=.55; bedBus.connect(bedOut);
       cueBus=ctx.createGain(); cueBus.gain.value=.7; cueBus.connect(master);
       fxBus=ctx.createGain(); fxBus.gain.value=.85; fxBus.connect(master);
       scoreBus=ctx.createGain(); scoreBus.gain.value=.68; scoreBus.connect(master);
@@ -121,6 +123,7 @@ AV.audio = (function () {
   function setVolume(v){
     volume=v;
     if(master) master.gain.setTargetAtTime(.55*v,ctx.currentTime,.05);
+    if(bedOut) bedOut.gain.setTargetAtTime(.55*v,ctx.currentTime,.05);
   }
   function beatDelay(){
     const track=music[trackIndex];
@@ -407,7 +410,8 @@ AV.audio = (function () {
         status(`高潮 · ${music[id].title}`);
       }
     }
-    bedBus.gain.setTargetAtTime(.1,ctx.currentTime,.08);
+    /* 主题曲进场时背景乐压低但不停（18%），保持连续氛围而不与高潮曲抢焦点 */
+    bedBus.gain.setTargetAtTime(.18,ctx.currentTime,.08);
     cueBus.gain.setTargetAtTime(tier>=5 ? .72+(tier-5)*.035 : .7,ctx.currentTime,.05);
     status(`高潮 · ${music[id].title}`);
   }
@@ -458,18 +462,22 @@ AV.audio = (function () {
     scoreVoices.length=0;
   }
   /* ---- Roblox 式分级仪式：静默 → 白光爆发 → 恢复 ----
-     静默把所有总线压到近零，让「所有声音消失」真的发生；爆发瞬间逐层拉回并砸下雷声与巨型下潜。 */
+     静默压低音效总线(master)，但背景乐走独立 bedOut：保持播放、只压到 24% 音量，
+     不中断、不切断，避免音乐与演出音效互相打架。爆发瞬间逐层拉回并砸下雷声。 */
   let ritualMuted=false;
   function ritualSilence(){
     if(!ctx)return;
     ritualMuted=true;
     const t=ctx.currentTime;
     if(master){ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(.0001,t,.055); }
+    /* 背景乐只压低，不停：从 .55*volume 平滑降到 24% */
+    if(bedOut){ bedOut.gain.cancelScheduledValues(t); bedOut.gain.setTargetAtTime(.55*volume*.24,t,.12); }
   }
   function ritualBurst(tier){
     if(!ctx)return;
     const t=ctx.currentTime, g=1+Math.max(0,tier-6)*.14;
     if(master){ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(.55*volume,t,.045); }
+    if(bedOut){ bedOut.gain.cancelScheduledValues(t); bedOut.gain.setTargetAtTime(.55*volume*.5,t,.3); }
     sfx('boom2',.42*g,0); sfx('slam',.34*g,.03); sfx('surge',.32*g,.06);
     sub(0,2.4,.3*g,34);
     tone(46,24,0,2,.26*g,'triangle');
@@ -482,6 +490,7 @@ AV.audio = (function () {
     ritualMuted=false;
     const t=ctx.currentTime;
     if(master){ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(.55*volume,t,.12); }
+    if(bedOut){ bedOut.gain.cancelScheduledValues(t); bedOut.gain.setTargetAtTime(.55*volume,t,.25); }
   }
   function enable(){
     if(!ensure())return false;

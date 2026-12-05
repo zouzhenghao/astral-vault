@@ -170,6 +170,7 @@ function load() {
     return {
       counts, ach, total:natural(s.total),
       streak:Math.min(9, natural(s.streak)),
+      echo:[0,3,6,9].includes(natural(s.echo)) ? natural(s.echo) : 0,
       luckProgress:Math.min(9, natural(s.luckProgress)),
       luckBase:Number.isInteger(s.luckBase) && s.luckBase >= 1 && s.luckBase <= 50 ? s.luckBase : rollLuck(),
       luckReady:Boolean(s.luckReady),
@@ -194,7 +195,7 @@ function load() {
         : []
     };
   } catch {
-    return {counts:{}, ach:{}, total:0, streak:0, luckProgress:0, luckBase:rollLuck(), luckReady:false,
+    return {counts:{}, ach:{}, total:0, streak:0, echo:0, luckProgress:0, luckBase:rollLuck(), luckReady:false,
       reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, equipped:null, filter:-1, lab:false, cheat:false,
       auto:false, autoTarget:2, autoSpeed:0, autoRolls:0, tide:0, tides:0,
       dust:0, pity:false, heat:0, milestone:0, wish:-1, bless:{luck:0, tide:0, rare:0, dust:0}, history:[]};
@@ -281,6 +282,7 @@ function renderHUD() {
   $('hud-progress').textContent = `${prog} / 10`;
   $('bar-luck').style.width = `${prog * 10}%`;
   $('hud-pity').textContent = `${state.streak} / 9`;
+  $('hud-pity').title = state.echo > 0 ? `微光回响：已攒 ${state.echo} 次 · 满 3/6/9 抽送星尘，下一档 ${state.echo < 3 ? 3 : state.echo < 6 ? 6 : 9}` : '连续低档攒回响，3/6/9 抽送星尘';
   $('bar-pity').style.width = `${state.streak / 9 * 100}%`;
   $('hud-tide').textContent = state.tide > 0 ? `×3 · 剩 ${state.tide} 抽` : '未降临';
   $('bar-tide').style.width = state.tide > 0 ? `${state.tide / 5 * 100}%` : '0%';
@@ -898,13 +900,24 @@ function drawOnce() {
   state.counts[card.id] = (state.counts[card.id] || 0) + 1;
   state.total += 1;
   if (state.auto) state.autoRolls += 1;
+  /* 微光回响：连续低档累积到 3/6/9 抽时给可见的小惊喜（星尘 + 音效 + 提示），
+     让运气不好的玩家也有「正在逼近好事」的正反馈；纯奖励层，不改任何概率。 */
+  let echoGift = 0;
+  if (card.tier >= 3) state.echo = 0;
+  else {
+    const next = state.streak + 1;
+    if ((next === 3 || next === 6 || next === 9) && state.echo < next) {
+      state.echo = next;
+      echoGift = [0, 0, 0, 120, 0, 0, 360, 0, 0, 900][next];
+    }
+  }
   state.streak = nextStreak(state.streak, card);
   state.luckProgress = (state.luckProgress + 1) % 10;
   state.luckReady = state.luckProgress === 0;
   /* 星尘收益：档位 × 变异 × 首次发现 × 祝福 × 热度 × 愿望单 */
   const wishHit = state.wish >= 0 && card.tier >= state.wish;
   const dust = Math.round(DUST_BY_TIER[card.tier] * MUT_DUST[card.mut] * (isNew ? 3 : 1)
-    * dustMult() * heatMult() * (wishHit ? 2 : 1));
+    * dustMult() * heatMult() * (wishHit ? 2 : 1)) + echoGift;
   state.dust += dust;
   const heatBefore = state.heat;
   state.heat = Math.min(100, state.heat + 6);
@@ -914,6 +927,7 @@ function drawOnce() {
   AV.audio.preRoll(); AV.audio.dust(Math.min(9, card.tier));
   if (Math.floor(state.heat / 20) > Math.floor(heatBefore / 20)) AV.audio.combo(Math.floor(state.heat / 20) * 2);
   if (wishHit) { AV.audio.ui('wish'); toast(`愿望达成 · ${card.title} · 星尘 ×2`); }
+  if (echoGift) setTimeout(() => { toast(`微光回响 · 连续 ${state.echo} 次观测 · 星尘 +${echoGift}`); AV.audio.milestone(); }, 500);
   if (pityGift) setTimeout(() => { toast('幸运回馈 · 第 100 抽 · 神话 · 无光眼'); AV.audio.milestone(); }, 650);
   while (state.milestone < MILESTONES.length && state.total >= MILESTONES[state.milestone][0]) {
     const [n, reward] = MILESTONES[state.milestone];

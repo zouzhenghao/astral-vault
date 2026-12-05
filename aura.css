@@ -109,12 +109,23 @@ code{font:12px/1.5 var(--mono);color:var(--gold)}
 
 /* console */
 .console{display:grid;grid-template-columns:minmax(190px,230px) minmax(0,1fr);gap:16px;align-items:stretch}
-.roll{position:relative;overflow:hidden;border:1px solid #ffe0a8;border-radius:16px;min-height:108px;background:linear-gradient(145deg,#ffdf9e,#f0b45c 55%,#d98b3f);color:#241505;font-weight:900;letter-spacing:.16em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 10px 34px #e9a24f44,0 0 42px #ffce7a22}
+/* ROLL：深空玻璃质感 + 鎏金描边，保留醒目的金但不做刺眼色块。
+   中心一枚缓慢旋转的星芒，边框在呼吸时泛金光，与整体冷色调协调。 */
+.roll{position:relative;overflow:hidden;border:1px solid #f5cf8a88;border-radius:16px;min-height:108px;
+  background:radial-gradient(ellipse 70% 120% at 50% 120%,#7a5320 0%,#2a1f14 42%,#12101c 100%);
+  color:#ffe6b8;font-weight:900;letter-spacing:.16em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  box-shadow:0 10px 34px #0008,0 0 0 1px #ffd98a1a inset,0 0 30px #f5cf8a22}
+.roll::before{content:"";position:absolute;left:0;bottom:0;z-index:2;height:3px;width:calc(var(--roll-progress,0)*100%);background:linear-gradient(90deg,#ffd98a,#fff6d8);box-shadow:0 0 14px #fff3c4;transition:width .08s linear}
+.roll::after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 40%,#fff3 50%,transparent 60%);transform:translateX(-120%);animation:rollShine 3.4s ease-in-out infinite}
 .roll{animation:rollBreath 2.6s ease-in-out infinite}
-@keyframes rollBreath{0%,100%{box-shadow:0 10px 34px #e9a24f44,0 0 42px #ffce7a22}50%{box-shadow:0 14px 46px #e9a24f77,0 0 76px #ffce7a55}}
-.roll:hover:not(:disabled){background:linear-gradient(145deg,#ffebbd,#f7c272 55%,#e39a4c);border-color:#fff2d2}
-.roll::before{content:"";position:absolute;left:0;bottom:0;z-index:2;height:3px;width:calc(var(--roll-progress,0)*100%);background:#fffbe8;box-shadow:0 0 14px #fff3c4;transition:width .08s linear}
-.roll::after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 40%,#fff6 50%,transparent 60%);transform:translateX(-120%);animation:rollShine 3.4s ease-in-out infinite}
+@keyframes rollBreath{0%,100%{box-shadow:0 10px 34px #0008,0 0 0 1px #ffd98a1a inset,0 0 26px #f5cf8a22}50%{box-shadow:0 14px 46px #0009,0 0 0 1px #ffd98a3d inset,0 0 54px #f5cf8a55}}
+.roll:hover:not(:disabled){border-color:#ffe6b8;background:radial-gradient(ellipse 70% 120% at 50% 120%,#946427 0%,#3a2918 42%,#16131f 100%)}
+/* 内部星芒：四角光针，缓慢自转，给按钮一个「能量核心」的视觉焦点 */
+.roll .roll-main{position:relative;z-index:1}
+.roll .roll-main::before{content:"";position:absolute;left:50%;top:50%;width:150px;height:150px;transform:translate(-50%,-50%);
+  background:conic-gradient(from 0deg,transparent 0 6%,#ffe6b820 8%,transparent 10% 22%,#ffe6b820 24%,transparent 26% 48%,#ffe6b820 50%,transparent 52% 74%,#ffe6b820 76%,transparent 78%);
+  border-radius:50%;animation:rollStar 14s linear infinite;z-index:-1;pointer-events:none}
+@keyframes rollStar{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes rollShine{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 .roll-main{font-size:clamp(30px,4vw,42px);line-height:1}
 .roll-sub{font:700 13px/1 var(--mono);letter-spacing:.3em;opacity:.72}

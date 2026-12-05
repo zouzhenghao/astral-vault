@@ -66,14 +66,19 @@ AV.engine = (function () {
       if(mut>3.5&&mut<4.5) col=rainbow(qa/6.28318*3.+qr*2.6-t*.38);
       if(mut>4.5) col=mix(col,vec3(1.,.87,.44),.86);
       float core=(.15+tier*.005)*boost*(1.+bass*.18)*chCore;
-      /* 环带：12 层，中频推亮 */
+      /* 环带搭建：随章节序号逐层构建星环，阶段推进=肉眼可见地「搭出」结构。
+         低档 1-3 阶段搭 2/4/6 层，高档 8 阶段搭满 12 层；每阶段新环有旋转扫掠淡入。 */
       float ring=0.;
+      float buildLayers = ch<0. ? 3.+tier+min(u_depth,3.) : 2.+ch*1.45;
       for(int i=0;i<12;i++){
         float fi=float(i);
-        float active=step(fi,3.+tier+min(u_depth,3.));
+        float active=step(fi,buildLayers);
         float rr=core*(1.3+fi*.19)+.005*sin(t*1.15+fi*1.7);
         float shard=1.+chShard*.55*sin(qa*(16.+fi*4.)+t*3.+fi*2.);
-        ring+=band(qr,rr,95.)*(.21+.21*sin(qa*(7.+fi*2.)+t*(.8+fi*.12)+fi))*shard*active;
+        /* 新搭上的一层：从 0 淡入到 1，并有一次绕轴扫掠高光 */
+        float fresh=clamp(buildLayers-fi,0.,1.);
+        float sweep=1.+fresh*1.4*pow(.5+.5*cos(qa-t*2.2-fi*.4),6.);
+        ring+=band(qr,rr,95.)*(.21+.21*sin(qa*(7.+fi*2.)+t*(.8+fi*.12)+fi))*shard*active*sweep;
       }
       ring*=1.+mid*1.1;
       ring*=chRing;
@@ -414,13 +419,15 @@ AV.engine = (function () {
     if(bt>=0&&bt<2.2){
       fx.save();fx.translate(cx,cy);
       fx.shadowBlur=22;fx.shadowColor=`rgb(${cr},${cg},${cb})`;
-      for(let k=0;k<5;k++){
-        const p=Math.max(0,bt-k*.14);
+      /* 阶段跃迁时逐层搭建：8 道同心环依次从核心展开，配合着色器的星环生长 */
+      const layers=S.chapter>=0 ? 8 : 5;
+      for(let k=0;k<layers;k++){
+        const p=Math.max(0,bt-k*.11);
         if(p<=0||p>1.8)continue;
-        const rad=R*(.35+p*4.1),fade=Math.pow(1-p/1.8,1.4);
+        const rad=R*(.35+p*(S.chapter>=0?3.2:4.1)),fade=Math.pow(1-p/1.8,1.4);
         fx.beginPath();fx.arc(0,0,rad,0,Math.PI*2);
-        fx.strokeStyle=`rgba(${k%2?'255,255,255':`${cr},${cg},${cb}`},${fade*(.6-k*.07)})`;
-        fx.lineWidth=3.2-k*.5;fx.stroke();
+        fx.strokeStyle=`rgba(${k%2?'255,255,255':`${cr},${cg},${cb}`},${fade*(.6-k*.05)})`;
+        fx.lineWidth=3.2-k*.28;fx.stroke();
         /* 冲击波前沿的碎片射线 */
         if(k===0){
           for(let j=0;j<24;j++){
