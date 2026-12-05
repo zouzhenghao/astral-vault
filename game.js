@@ -852,6 +852,11 @@ function finish() {
 }
 function perform(card, demo, odds, delay, mode = 0) {
   if (active) return;
+  /* 任何演出都把视口带回舞台：从底部观测台注入/试看时，否则仪式在顶部播放却完全看不到。
+     自动观测连抽不滚动，避免打断用户阅读其他面板。 */
+  if (mode === 0 && !state.auto && window.scrollY > 120) {
+    stage.scrollIntoView({block:'start', behavior:state.reduced ? 'instant' : 'smooth'});
+  }
   active = {card, demo, odds, mode, delay:delay || 0, started:performance.now() + (delay || 0) * 1000,
     revealing:false, settled:false, escIndex:0, ladder:[], phase:-1, extra:0n, cueStarted:false};
   stage.dataset.phase = 'roll'; AV.engine.setPhase('roll');
@@ -922,7 +927,6 @@ function preview(card) {
   if (active) return;
   AV.audio.stopTransient(true); AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
-  stage.scrollIntoView({block:'center', behavior:state.reduced ? 'instant' : 'smooth'});
   perform(card, true, tierOdds(card.tier, card), 0, 0);
 }
 function setAuto(v) {
