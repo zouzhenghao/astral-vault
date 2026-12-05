@@ -61,27 +61,33 @@ AV.audio = (function () {
     if(ctx.state==='suspended') ctx.resume().catch(()=>{});
     return true;
   }
-  /* 只下载压缩字节；解码在真正命中该档位时才发生，且同一曲只解一次 */
+  /* 只下载压缩字节；解码在真正命中该档位时才发生，且同一曲只解一次。
+     所有异步都带超时兜底：绝不让它 pending，否则 cue() 会卡在 await 而主题曲永远不响。 */
+  function withTimeout(p, ms){
+    return Promise.race([p, new Promise(res=>setTimeout(()=>res(null), ms))]);
+  }
   function cueBytes(id){
     if(!cueData.has(id)){
-      cueData.set(id, location.protocol==='file:' ? Promise.resolve(null)
-        : fetch(mediaBase+music[id].file).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
+      const job = location.protocol==='file:' ? Promise.resolve(null)
+        : withTimeout(fetch(mediaBase+music[id].file).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null), 12000);
+      cueData.set(id, job.then(b=>{ cueData.set(id, Promise.resolve(b)); return b; }));
     }
     return cueData.get(id);
   }
   function cueBuffer(id){
     if(decodedCues.has(id)) return Promise.resolve(decodedCues.get(id));
     if(decoding.has(id)) return decoding.get(id);
-    const p = (async () => {
+    /* 整条链只用一个 promise：fetch→decode 全带超时，任何一步卡住都在 9 秒内降级返回 null。
+       这样并发调用共享同一个 promise，且它一定会 settle，绝不会让 cue() 永久 await。 */
+    const p = withTimeout((async () => {
       const bytes = await cueBytes(id);
       if(!bytes || !ctx) return null;
       try {
         const buf = await ctx.decodeAudioData(bytes.slice(0));
-        decodedCues.set(id, buf);
-        return buf;
+        if(buf) decodedCues.set(id, buf);
+        return buf || null;
       } catch { return null; }
-      finally { decoding.delete(id); }
-    })();
+    })(), 9000).then(b=>{ decoding.delete(id); return b; });
     decoding.set(id, p);
     return p;
   }
