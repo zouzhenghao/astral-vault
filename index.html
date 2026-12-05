@@ -169,22 +169,40 @@ function beatDelay() {
   return remaining;
 }
 const cuePlan=[null,null,null,null,[2,2],[3,2],[4,3]];
-function primeCue(tier) {
-  const [index,offset]=cuePlan[tier];
-  const src=mediaBase+music[index].file;
-  if(cue.getAttribute('src')!==src)cue.src=src;
-  cue.currentTime=offset;
+const cueBuffers=new Map();
+let cueSource;
+function preloadCues() {
+  if(location.protocol==='file:')return;
+  for(const [index] of cuePlan.filter(Boolean)) {
+    const request=fetch(mediaBase+music[index].file)
+      .then(response=>{if(!response.ok)throw new Error('配乐加载失败');return response.arrayBuffer();})
+      .then(bytes=>audio.decodeAudioData(bytes)).catch(()=>null);
+    cueBuffers.set(index,request);
+  }
 }
-function playCue(tier) {
+async function playCue(tier) {
   const plan=cuePlan[tier];
   if(!plan || !soundOn)return;
-  const [index]=plan;
-  if(cue.getAttribute('src')!==mediaBase+music[index].file)primeCue(tier);
-  if(cueBus)cueBus.gain.setTargetAtTime(.63,audio.currentTime,.06);
+  const performanceState=active;
+  const [index,offset]=plan;
+  const decoded=await cueBuffers.get(index);
+  if(!soundOn || active!==performanceState || !active)return;
+  if(decoded && cueBus) {
+    cueSource=audio.createBufferSource();
+    cueSource.buffer=decoded;
+    cueSource.connect(cueBus);
+    cueSource.start(0,offset);
+  } else {
+    cue.src=mediaBase+music[index].file;
+    cue.currentTime=offset;
+    try {await cue.play();} catch {return;}
+    if(active!==performanceState)return;
+  }
   mix(tier===6?.05:.17);
-  cue.play().then(()=>{if(active?.card.tier===tier && soundOn)reportAudio(`高潮 · ${music[index].title}`,true);}).catch(()=>{});
+  reportAudio(`高潮 · ${music[index].title}`,true);
 }
 function stopCue() {
+  if(cueSource){cueSource.stop();cueSource.disconnect();cueSource=undefined;}
   cue.pause();mix();
   if(soundOn && !bed.paused)reportAudio(`${music[trackIndex].title} · 120 BPM`,true);
 }
@@ -348,6 +366,7 @@ function enableAudio() {
       bed.volume=1;cue.volume=1;mix();
     }
     loadSamples(audio);
+    preloadCues();
   }
   if (audio.state==='suspended') audio.resume().catch(()=>{});
   return true;
@@ -490,7 +509,6 @@ function perform(cards,demo) {
   const card=cards.reduce((best,item)=>stronger(item,best)?item:best);
   if(soundOn){enableAudio();if(bed.paused)startBed();}
   const delay=beatDelay();
-  if(card.tier>=4 && soundOn)primeCue(card.tier);
   if(!state.reduced)tone(196,294,0,Math.min(.55,Math.max(.12,delay+.06)),.05,'sine',true);
   active={card,cards,demo,started:performance.now()+delay*1000,phase:-1,extra:0n};
   busy(true);
@@ -550,7 +568,11 @@ for(const [index,track] of music.entries()){
   const item=document.createElement('option');item.value=index;item.textContent=track.title;$('track').append(item);
 }
 $('track').addEventListener('change',()=>{if(soundOn)enableAudio();changeTrack();});
-$('volume').addEventListener('input',()=>mix(active?.card.tier===6?(cue.paused?.035:.05):cue.paused?1:.17));
+$('volume').addEventListener('input',()=>{
+  const playingCue = Boolean(cueSource) || !cue.paused;
+  const hiddenReveal = active?.card.tier===6 && active.revealing && !state.reduced;
+  mix(hiddenReveal ? (playingCue ? .05 : .035) : (playingCue ? .17 : 1));
+});
 writeCredits($('credits'));setPhoto(-1);mix();changeTrack();
 updateMotion();updateOdds();updateCollection();resize();
 </script>
