@@ -9,7 +9,7 @@ AV.engine = (function () {
     precision mediump float;
     uniform vec2 u_res, u_pointer;
     uniform vec3 u_color, u_energy;
-    uniform float u_time, u_tier, u_variant, u_phase, u_burst, u_mut, u_charge, u_shock, u_depth;
+    uniform float u_time, u_tier, u_variant, u_phase, u_burst, u_mut, u_charge, u_shock, u_depth, u_chapter;
     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
     float noise(vec2 p){
       vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -26,6 +26,18 @@ AV.engine = (function () {
       float t=u_time, tier=max(u_tier,0.), r=length(p), a=atan(p.y,p.x);
       float bass=u_energy.x, mid=u_energy.y, high=u_energy.z;
       float boost=1.+max(tier-4.,0.)*.28;
+      /* === 章节视觉签名：每个阶段有可辨的形态，而非同一套特效换文字 ===
+         ch: 0临界静默 1引力聚焦 2星门碎裂 3穿越视界 4星河重生 5永夜降临 6寂灭回声 7终焉之环 */
+      float ch=u_chapter;
+      float chSpin=0., chCore=1., chRing=1., chRays=1., chDark=0., chBright=1., chShard=0.;
+      if(ch>.5&&ch<1.5){ chSpin=.9; chCore=1.18; chRing=1.3; chBright=.55; }        /* 静默：收缩压暗 */
+      else if(ch>1.5&&ch<2.5){ chSpin=2.4; chCore=.78; chRing=1.9; chShard=.5; }      /* 聚焦：内收加速 */
+      else if(ch>2.5&&ch<3.5){ chSpin=1.6; chCore=1.06; chRing=2.2; chShard=1.; chBright=1.25; } /* 碎裂：锐角高频 */
+      else if(ch>3.5&&ch<4.5){ chSpin=3.2; chCore=1.32; chDark=1.; chRays=1.7; }     /* 视界：中心黑洞+拉伸 */
+      else if(ch>4.5&&ch<5.5){ chSpin=1.3; chCore=1.12; chRing=2.6; chRays=1.9; chBright=1.4; } /* 重生：色彩爆发 */
+      else if(ch>5.5&&ch<6.5){ chSpin=.7; chCore=1.08; chDark=.5; chBright=.7; }     /* 永夜：冷暗 */
+      else if(ch>6.5&&ch<7.5){ chSpin=2.1; chCore=.9; chShard=.7; chBright=1.15; }   /* 回声：残影色散 */
+      else if(ch>7.5){ chSpin=1.5; chCore=1.2; chRing=3.; chRays=2.3; chBright=1.5; }/* 终焉：全爆发 */
       /* 星尘视差：三层不同速度 */
       float dust=0.;
       for(int i=0;i<3;i++){
@@ -37,29 +49,40 @@ AV.engine = (function () {
       dust*=1.+bass*1.15;
       /* 域扭曲：整片光场像吸积盘一样缓慢旋涌 */
       float sw=fbm(p*3.1+vec2(t*.06,-t*.04));
-      vec2 q=rot(p,(sw-.5)*1.25+sin(t*.31)*.16+u_depth*.04);
+      vec2 q=rot(p,(sw-.5)*1.25+sin(t*.31)*(1.+chSpin)+u_depth*.04+t*chSpin*.04);
       float qr=length(q), qa=atan(q.y,q.x);
       vec3 col=u_color;
       if(tier>4.5) col=mix(vec3(1.,.36,.58),vec3(.34,.86,1.),.5+.5*sin(qa*2.+t*.8));
+      /* 章节专属色调：静默偏靛、聚焦偏青、碎裂偏洋红、视界偏深紫、重生偏金、永夜偏冷蓝、终焉偏白金 */
+      if(ch>.5&&ch<1.5) col=mix(col,vec3(.30,.34,.55),.5);
+      else if(ch>1.5&&ch<2.5) col=mix(col,vec3(.35,.92,.82),.45);
+      else if(ch>2.5&&ch<3.5) col=mix(col,vec3(1.,.34,.72),.5);
+      else if(ch>3.5&&ch<4.5) col=mix(col,vec3(.44,.30,.72),.55);
+      else if(ch>4.5&&ch<5.5) col=mix(col,vec3(1.,.84,.40),.5);
+      else if(ch>5.5&&ch<6.5) col=mix(col,vec3(.42,.58,.95),.55);
+      else if(ch>7.5) col=mix(col,vec3(1.,.94,.76),.55);
       float mut=u_mut;
       if(mut>.5&&mut<1.5) col=mix(col,rainbow(qa/6.28318*2.+t*.24),.68);
       if(mut>3.5&&mut<4.5) col=rainbow(qa/6.28318*3.+qr*2.6-t*.38);
       if(mut>4.5) col=mix(col,vec3(1.,.87,.44),.86);
-      float core=(.15+tier*.005)*boost*(1.+bass*.18);
+      float core=(.15+tier*.005)*boost*(1.+bass*.18)*chCore;
       /* 环带：12 层，中频推亮 */
       float ring=0.;
       for(int i=0;i<12;i++){
         float fi=float(i);
         float active=step(fi,3.+tier+min(u_depth,3.));
         float rr=core*(1.3+fi*.19)+.005*sin(t*1.15+fi*1.7);
-        ring+=band(qr,rr,95.)*(.21+.21*sin(qa*(7.+fi*2.)+t*(.8+fi*.12)+fi))*active;
+        float shard=1.+chShard*.55*sin(qa*(16.+fi*4.)+t*3.+fi*2.);
+        ring+=band(qr,rr,95.)*(.21+.21*sin(qa*(7.+fi*2.)+t*(.8+fi*.12)+fi))*shard*active;
       }
       ring*=1.+mid*1.1;
+      ring*=chRing;
       /* 射线：高频越强越锐，双旋向 */
       float rays=8.+tier*4.+mod(u_variant,5.);
       float ray=pow(.5+.5*cos(qa*rays-t*(1.05+high)),10.)*exp(-5.2*qr)*(.4+.6*sin(t*2.5+qr*20.));
       ray+=pow(.5+.5*cos(-qa*(rays*.6)+t*1.7),14.)*exp(-6.*qr)*.45;
       ray*=1.+high*1.6;
+      ray*=chRays;
       /* 吸积盘与深层螺旋臂 */
       float disk=exp(-pow(abs(qr-core*2.15)*8.5,2.))*
         pow(.5+.5*cos(qa*3.-t*1.5+fbm(q*5.)*2.4),6.)*exp(-qr*1.4);
@@ -89,6 +112,8 @@ AV.engine = (function () {
       }
       float horizon=0.;
       if(tier>4.5){ horizon=1.-smoothstep(.072,.083,qr); ring+=band(qr,.087,130.)*.85; }
+      /* 穿越视界 / 永夜：中心黑洞扩大、边缘泛光 */
+      if(chDark>.01){ horizon=max(horizon,1.-smoothstep(.072+chDark*.06,.083+chDark*.06,qr)); halo+=exp(-8.*qr)*chDark*.3; }
       if(tier>8.5){ ray+=pow(.5+.5*cos(qa*28.-t*1.9),18.)*exp(-3.6*qr)*.65; halo+=exp(-12.*qr)*.32; }
       if(mut>2.5&&mut<3.5){ ray+=pow(.5+.5*cos(-qa*rays*1.5+t*1.35),10.)*exp(-5.5*qr)*.9; ring*=1.65; }
       if(mut>1.5&&mut<2.5){ horizon=max(horizon,1.-smoothstep(.096,.114,qr)); halo*=.42; }
@@ -96,7 +121,7 @@ AV.engine = (function () {
       /* 中心横向耀斑 */
       float flare=exp(-abs(p.y)*58.)*exp(-abs(p.x)*1.6)*(.055+tier*.012)*(1.+bass);
       float light=dust+halo+ring*1.3+ray*.9+wave*1.15+neb+charge+disk*.95+arms+flare;
-      light*=(u_phase>1.5?1.6:1.2)*boost;
+      light*=(u_phase>1.5?1.6:1.2)*boost*chBright;
       vec3 rgb=vec3(light);
       /* 高档常驻色散，冲击瞬间额外拉开 */
       if(tier>4.5){
@@ -114,7 +139,7 @@ AV.engine = (function () {
 
   let glCanvas, fxCanvas, fx, gl, prog, U;
   let stage, visible = true, reduced = false, dirty = true;
-  const S = { tier:-1, variant:0, depth:0, mut:0, glyph:'✧', color:[.7,.6,1], phase:0, burstAt:-1e9,
+  const S = { tier:-1, variant:0, depth:0, mut:0, glyph:'✧', color:[.7,.6,1], phase:0, chapter:-1, burstAt:-1e9,
     px:0, py:0, tx:0, ty:0, charge:0, shockAt:-1e9 };
   let W=1, H=1, DPR=1, quality=1, qualityBase=1;
   const E = {bass:0, mid:0, high:0, rms:0};
@@ -147,7 +172,7 @@ AV.engine = (function () {
       const loc=gl.getAttribLocation(prog,'pos');
       gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
       U=Object.fromEntries(['u_res','u_pointer','u_color','u_energy','u_time','u_tier','u_variant','u_phase',
-        'u_burst','u_mut','u_charge','u_shock','u_depth'].map(n=>[n,gl.getUniformLocation(prog,n)]));
+        'u_burst','u_mut','u_charge','u_shock','u_depth','u_chapter'].map(n=>[n,gl.getUniformLocation(prog,n)]));
       glCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;});
       return true;
     }catch(err){ if(stage) stage.dataset.glError=String(err&&err.message||err).slice(0,400); gl=null;return false; }
@@ -443,6 +468,7 @@ AV.engine = (function () {
       gl.uniform1f(U.u_charge,S.charge);
       gl.uniform1f(U.u_shock,Math.max(0,1-(now-S.shockAt)/700));
       gl.uniform1f(U.u_depth,S.depth);
+      gl.uniform1f(U.u_chapter,S.chapter);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     }
     drawFx(now/1000,dt,fxCanvas.width/DPR,fxCanvas.height/DPR,!gl||gl.isContextLost);
@@ -468,6 +494,13 @@ AV.engine = (function () {
     S.glyph=o.glyph||'';S.color=hexToRgb(o.color);dirty=true;
   }
   function setPhase(name){ S.phase={idle:0,roll:1,cut:2,reveal:3}[name]??0;dirty=true; }
+  /* 章节视觉签名：phase=-1 清除，0..7 对应各阶段形态；切换时给一次轻冲击强化「阶段跃迁」反馈 */
+  function setChapter(phase){
+    const v=Number.isFinite(phase)?Math.max(-1,Math.min(8,phase)):-1;
+    if(v===S.chapter)return;
+    S.chapter=v;dirty=true;
+    if(v>=0){ S.burstAt=performance.now();S.shockAt=S.burstAt; }
+  }
   function setCharge(v){ S.charge=Math.max(0,Math.min(1,v));dirty=true; }
   /* 冲击：冲击波 + 粒子爆裂 + 色散；tier 越高规模越大 */
   function burst(tier=0){
@@ -479,5 +512,5 @@ AV.engine = (function () {
     if(tier>=4) for(let i=0;i<3+tier-4;i++) spawnBolt(w*.5,h*.44,R);
   }
   function setReduced(v){ reduced=v;dirty=true; }
-  return {init,setAura,setPhase,setCharge,burst,setReduced,resize};
+  return {init,setAura,setPhase,setChapter,setCharge,burst,setReduced,resize};
 })();

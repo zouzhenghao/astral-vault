@@ -422,7 +422,8 @@ AV.audio = (function () {
     if(!on||!ctx)return;
     /* 第 0 章「临界静默」必须真的安静：否则会掉进下面的「深层回响」分支，一开场就放全套音效 */
     if(phase<=0)return;
-    const gain=1+(tier-6)*.16;
+    /* 全档位阶段音效：增益按稀有度递进，低档(0-5)轻量点缀、高档逐层加厚；tier<6 不再出现负增益 */
+    const gain=tier<6 ? .42+(tier)*.12 : 1+(tier-6)*.16;
     if(phase>=2) noise(.55+(tier-6)*.12,.035*gain,0,2800+(tier-6)*500,1.2);
     if(phase>=4){ sub(0,1.7,.085*gain,40); kick(.12,.1*gain); }
     if(phase===1){sfx('engine',.2*gain);sfx('wind',.14*gain);tone(48,93,0,2,.2*gain,'triangle',true);tone(190,77,.17,1.7,.12*gain,'sine',true);return;}

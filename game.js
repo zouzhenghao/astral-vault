@@ -7,12 +7,12 @@ const SCALE = 1_000_000_000_000_000_000n;
 const SHIFT = 65_000_000_000_000_000n;
 const TIDE_MULT = 3n;
 const tiers = [
-  {name:'尘埃', rank:'COMMON',       cn:'普通', color:'#bbc3e0', weight:650_000_000_000_000_000n, seconds:2.6,  glyph:'✧', names:['微光尘','碎岩','静默冰核'],           score:'尘光',       cut:0},
-  {name:'辉石', rank:'UNCOMMON',     cn:'少见', color:'#77b7ff', weight:240_000_000_000_000_000n, seconds:3.2,  glyph:'◇', names:['磁晶','蓝潮石','共振晶'],               score:'蓝潮',       cut:0},
-  {name:'极光', rank:'RARE',         cn:'稀有', color:'#68f4d2', weight:80_000_000_000_000_000n,  seconds:5.5,  glyph:'❋', names:['极光带','离子羽','光帆'],                 score:'极光之帆',   cut:1},
-  {name:'星云', rank:'EPIC',         cn:'史诗', color:'#c597ff', weight:25_000_000_000_000_000n,  seconds:8,    glyph:'✺', names:['潮汐云','紫雾核','脉冲花'],                score:'猎户座来信', cut:1},
-  {name:'恒星', rank:'LEGENDARY',    cn:'传说', color:'#ffc66f', weight:4_500_000_000_000_000n,   seconds:14,   glyph:'☉', names:['金冕','双日','焰心'],                     score:'日冕序曲',   cut:2},
-  {name:'奇点', rank:'MYTHIC',       cn:'神话', color:'#ff819c', weight:499_989_989_989_999n,     seconds:20,   glyph:'◉', names:['无光眼','坍缩门','逆轨环'],                score:'Rynos Theme',       cut:2},
+  {name:'尘埃', rank:'COMMON',       cn:'普通', color:'#bbc3e0', weight:650_000_000_000_000_000n, seconds:2.6,  glyph:'✧', names:['微光尘','碎岩','静默冰核'],           score:'尘光',       cut:0, chapters:['信号捕获'], times:[0]},
+  {name:'辉石', rank:'UNCOMMON',     cn:'少见', color:'#77b7ff', weight:240_000_000_000_000_000n, seconds:3.2,  glyph:'◇', names:['磁晶','蓝潮石','共振晶'],               score:'蓝潮',       cut:0, chapters:['信号捕获','光谱解析'], times:[0,1.5]},
+  {name:'极光', rank:'RARE',         cn:'稀有', color:'#68f4d2', weight:80_000_000_000_000_000n,  seconds:5.5,  glyph:'❋', names:['极光带','离子羽','光帆'],                 score:'极光之帆',   cut:1, chapters:['信号捕获','光谱解析'], times:[0,2.6]},
+  {name:'星云', rank:'EPIC',         cn:'史诗', color:'#c597ff', weight:25_000_000_000_000_000n,  seconds:8,    glyph:'✺', names:['潮汐云','紫雾核','脉冲花'],                score:'猎户座来信', cut:1, chapters:['信号捕获','光谱解析','波形锁定'], times:[0,3,5.6]},
+  {name:'恒星', rank:'LEGENDARY',    cn:'传说', color:'#ffc66f', weight:4_500_000_000_000_000n,   seconds:14,   glyph:'☉', names:['金冕','双日','焰心'],                     score:'日冕序曲',   cut:2, chapters:['信号捕获','引力聚焦','波形锁定'], times:[0,4.5,9]},
+  {name:'奇点', rank:'MYTHIC',       cn:'神话', color:'#ff819c', weight:499_989_989_989_999n,     seconds:20,   glyph:'◉', names:['无光眼','坍缩门','逆轨环'],                score:'Rynos Theme',       cut:2, chapters:['临界静默','引力聚焦','星门碎裂','星河重生'], times:[0,4.8,10,15.2]},
   {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:10_000_000_000n,          seconds:30,   glyph:'✷', names:[], score:'Interloper', cut:3, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'], times:[0,2.4,7,11.8,18.6]},
   {name:'永夜', rank:'ETERNAL',      cn:'永夜', color:'#9fb8ff', weight:10_000_000n,              seconds:38,   glyph:'❂', names:[], score:'Minima', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临'], times:[0,2.8,8.4,14,22,30]},
   {name:'寂灭', rank:'ABYSSAL',      cn:'寂灭', color:'#ff739f', weight:10_000n,                  seconds:48,   glyph:'◍', names:[], score:'Hero Down', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声'], times:[0,3.2,9.6,16,25.2,34,41]},
@@ -784,19 +784,22 @@ function animate(now) {
   }
   /* 仪式时间线：静默黑屏 → 星 → 符号脉冲 → 白光爆发 → 揭晓，期间冻结章节推进 */
   if (active.ritual) { updateRitual(now); frame = requestAnimationFrame(animate); return; }
-  if (card.tier >= 6 && !state.reduced && active.mode === 0) {
+  /* 全档位阶段曲线：每档都有自己的章节序列，数量 1→8 随稀有度递增 */
+  if (tier.chapters?.length && !state.reduced && active.mode === 0) {
     const ph = hiddenPhase(t, card.tier), extra = t >= tier.seconds ? layerAt(t, card.tier) : 0n;
     if (ph !== active.phase || extra !== active.extra) {
       active.phase = ph; active.extra = extra;
       const deepest = ph >= tier.chapters.length;
+      AV.engine.setChapter(deepest ? -1 : ph);   /* 阶段跃迁：光场形态随章节切换 */
       cutPhase.hidden = false;
+      cutPhase.dataset.ch = String(ph);
       cutPhase.textContent = deepest
         ? `深层回响 · 第 ${extra} 层`
         : `阶段 ${ph + 1} / ${tier.chapters.length} · ${tier.chapters[ph]}`;
       cutPhase.classList.remove('pop'); void cutPhase.offsetWidth; cutPhase.classList.add('pop');
       cutTrack.textContent = deepest
         ? `深层回响 · ${extra} / ${card.depth} · 专属曲 ${tier.score}`
-        : `${tier.chapters[ph]} · 专属曲 ${tier.score}`;
+        : `${tier.chapters[ph]} · ${card.tier >= 5 ? `专属曲 ${tier.score}` : '主题曲 ' + tier.score}`;
       if (ph >= tier.chapters.length - 1 && !active.cueStarted) { active.cueStarted = true; AV.engine.burst(card.tier); }
       AV.audio.hiddenPhase(ph, extra, card.tier);
       if (deepest) AV.engine.burst(card.tier);
@@ -828,7 +831,7 @@ function finish() {
   AV.audio.stopTransient(card.tier >= 5 && !demo);
   active = null;
   cutscene.hidden = true; beam.hidden = true; cutPhase.hidden = true;
-  AV.engine.setCharge(0);
+  AV.engine.setCharge(0); AV.engine.setChapter(-1);
   stage.dataset.phase = 'reveal'; AV.engine.setPhase('reveal');
   busy(false);
   btnRoll.style.setProperty('--roll-progress','0');
@@ -859,7 +862,7 @@ function perform(card, demo, odds, delay, mode = 0) {
   }
   active = {card, demo, odds, mode, delay:delay || 0, started:performance.now() + (delay || 0) * 1000,
     revealing:false, settled:false, escIndex:0, ladder:[], phase:-1, extra:0n, cueStarted:false};
-  stage.dataset.phase = 'roll'; AV.engine.setPhase('roll');
+  stage.dataset.phase = 'roll'; AV.engine.setPhase('roll'); AV.engine.setChapter(-1);
   AV.engine.setCharge(delay ? .15 : 0);
   busy(true);
   plateRank.textContent = 'SIGNAL'; plateName.textContent = '正在解析光谱';

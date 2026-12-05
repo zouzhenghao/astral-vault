@@ -79,6 +79,17 @@ code{font:12px/1.5 var(--mono);color:var(--gold)}
   padding:6px 14px;border:1px solid color-mix(in srgb,var(--aura) 50%,transparent);border-radius:999px;background:#05060dbb;
   animation:phaseIn .5s cubic-bezier(.2,1.2,.3,1)}
 @keyframes phaseIn{from{opacity:0;transform:translate(-50%,-12px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+/* 阶段徽章专属色：与光场签名一一对应，强化「每一阶段都不同」的感知 */
+.cut-phase[data-ch="0"]{--pc:#5b6199}
+.cut-phase[data-ch="1"]{--pc:#59e8d1}
+.cut-phase[data-ch="2"]{--pc:#ff57b8}
+.cut-phase[data-ch="3"]{--pc:#8f6ce6}
+.cut-phase[data-ch="4"]{--pc:#ffd566}
+.cut-phase[data-ch="5"]{--pc:#6b9cf2}
+.cut-phase[data-ch="6"]{--pc:#e879b0}
+.cut-phase[data-ch="7"]{--pc:#fff0c4}
+.cut-phase[data-ch]{color:var(--pc);border-color:color-mix(in srgb,var(--pc) 60%,transparent);text-shadow:0 0 18px var(--pc)}
+.cut-phase[data-ch="2"],.cut-phase[data-ch="7"]{box-shadow:0 0 24px color-mix(in srgb,var(--pc) 35%,transparent)}
 .cut-banner{position:relative;z-index:4;text-align:center;padding:0 18px;animation:bannerIn .6s cubic-bezier(.2,.9,.25,1)}
 @keyframes bannerIn{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}
 .cut-rank{font:12px/1 var(--mono);letter-spacing:.4em;color:var(--aura);margin-bottom:12px}
