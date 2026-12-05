@@ -64,10 +64,10 @@ Black Vortex · ISRC USUAN1300037 · https://incompetech.com/music/royalty-free/
 
 Mythic-and-above dedicated theme music (climax excerpts, played from 0 s):
 Rynos Theme (MYTHIC, 30 s excerpt) · ISRC USUAN1600016 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600016 · local media/epic-mythic.mp3
-Magistar (TRANSCENDENT, 40 s excerpt, choir) · ISRC USUAN1900003 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900003 · local media/epic-transcendent.mp3
-Final Battle of the Dark Wizards (ETERNAL, 50 s excerpt, choir) · ISRC USUAN1500085 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500085 · local media/epic-eternal.mp3
-Killers (ABYSSAL, 62 s excerpt, choir) · ISRC USUAN1600024 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600024 · local media/epic-abyssal.mp3
-Corruption (OMEGA, 76 s excerpt, choir) · ISRC USUAN1600004 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600004 · local media/epic-omega.mp3
+Interloper (TRANSCENDENT, 40 s excerpt, choir) · ISRC USUAN1100401 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100401 · local media/epic-transcendent.mp3
+Minima (ETERNAL, 50 s excerpt, choir) · ISRC USUAN1200053 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200053 · local media/epic-eternal.mp3
+Hero Down (ABYSSAL, 62 s excerpt, choir) · ISRC USUAN1100880 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100880 · local media/epic-abyssal.mp3
+Final Battle of the Dark Wizards (OMEGA, 76 s excerpt, choir) · ISRC USUAN1500085 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500085 · local media/epic-omega.mp3
 
 Optional vocal ambient bed:
 Virtutes Vocis (150 s excerpt, unworded voice) · ISRC USUAN1100800 · https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100800 · local media/vocal-ambient.mp3

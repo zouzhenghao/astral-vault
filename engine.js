@@ -116,7 +116,7 @@ AV.engine = (function () {
   let stage, visible = true, reduced = false, dirty = true;
   const S = { tier:-1, variant:0, depth:0, mut:0, glyph:'✧', color:[.7,.6,1], phase:0, burstAt:-1e9,
     px:0, py:0, tx:0, ty:0, charge:0, shockAt:-1e9 };
-  let W=1, H=1, DPR=1;
+  let W=1, H=1, DPR=1, quality=1, qualityBase=1;
   const E = {bass:0, mid:0, high:0, rms:0};
   const SPEC = new Uint8Array(32);
   const parts = [], meteors = [], bolts = [];
@@ -157,6 +157,8 @@ AV.engine = (function () {
     DPR=Math.min(1.6,window.devicePixelRatio||1);
     W=Math.max(1,Math.round(stage.clientWidth*DPR));
     H=Math.max(1,Math.round(stage.clientHeight*DPR));
+    /* 窄屏自动降粒子密度，保留同样的视觉语言但避免手机掉帧 */
+    qualityBase=Math.min(1,Math.max(.55,(W/DPR)/700)); quality=qualityBase;
     for(const c of [glCanvas,fxCanvas]){ c.width=W;c.height=H; }
     if(gl)gl.viewport(0,0,W,H);
     fx.setTransform(DPR,0,0,DPR,0,0);
@@ -229,7 +231,7 @@ AV.engine = (function () {
     if(AV.audio && AV.audio.spectrum && !reduced){
       const sp=AV.audio.spectrum(); SPEC.set(sp);
       fx.save();fx.translate(cx,cy);
-      const n=64, spin=t*.09;
+      const n=Math.max(32,Math.round(64*quality)), spin=t*.09;
       for(let i=0;i<n;i++){
         const v=(SPEC[Math.floor(i/n*32)]||0)/255;
         if(v<.06)continue;
@@ -291,7 +293,7 @@ AV.engine = (function () {
       }
     }
     /* 轨道粒子（始终动态） */
-    const count=Math.min(260,60+tier*22);
+    const count=Math.round(Math.min(260,60+tier*22)*quality);
     for(let i=0;i<count;i++){
       const a=t*(.32+(i%7)*.035)+i*2.399;
       const rr=R*(1.05+(i%6)*.19)+Math.sin(t*1.6+i)*5;
@@ -407,14 +409,21 @@ AV.engine = (function () {
       fx.restore();
     }
   }
-  let lastFrame=0, lastT=0;
+  let lastFrame=0, lastT=0, frameAvg=16, frameCount=0;
   function loop(now){
     requestAnimationFrame(loop);
     if(!visible)return;
     if(reduced){ if(!dirty)return; dirty=false; }
     else if(now-lastFrame<15)return;
     lastFrame=now;
-    const dt=Math.min(.1,(now-lastT)/1000||.016); lastT=now;
+    const rawMs=now-lastT;
+    const dt=Math.min(.1,(rawMs||16)/1000); lastT=now;
+    /* 自适应画质：连续掉帧就减粒子，恢复流畅再慢慢加回来，优先保 60fps */
+    frameAvg=frameAvg*.94+Math.min(60,rawMs||16)*.06;
+    if(++frameCount%90===0){
+      if(frameAvg>20) quality=Math.max(.4,quality*.88);
+      else if(frameAvg<15.5) quality=Math.min(qualityBase,quality*1.08);
+    }
     if(AV.audio && AV.audio.levels){ const l=AV.audio.levels(); E.bass=l.bass; E.mid=l.mid; E.high=l.high; E.rms=l.rms; }
     if(gl && !gl.isContextLost){
       /* 全画布渲染并与 2D 层对齐：此前 85% viewport 会让光场偏在左下、与粒子层重影 */
@@ -466,7 +475,7 @@ AV.engine = (function () {
     if(reduced||!fx)return;
     const w=fxCanvas.width/DPR,h=fxCanvas.height/DPR;
     const R=Math.min(w,h)*.17;
-    spawnBurst(w*.5,h*.44,R,Math.min(300,44+tier*26),150+tier*58);
+    spawnBurst(w*.5,h*.44,R,Math.round(Math.min(300,44+tier*26)*quality),150+tier*58);
     if(tier>=4) for(let i=0;i<3+tier-4;i++) spawnBolt(w*.5,h*.44,R);
   }
   function setReduced(v){ reduced=v;dirty=true; }

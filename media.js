@@ -25,10 +25,10 @@ const music = [
   {title:'Black Vortex',    id:'USUAN1300037', file:'Black-Vortex.mp3'},
   /* 神话及以上：授权曲目中最燃的段落裁切、淡入淡出并统一响度，作为专属主题曲。 */
   {title:'Rynos Theme',      id:'USUAN1600016', file:'epic-mythic.mp3',       epic:true},
-  {title:'Magistar',         id:'USUAN1900003', file:'epic-transcendent.mp3', epic:true, vocal:true},
-  {title:'Final Battle of the Dark Wizards', id:'USUAN1500085', file:'epic-eternal.mp3', epic:true, vocal:true},
-  {title:'Killers',          id:'USUAN1600024', file:'epic-abyssal.mp3',      epic:true},
-  {title:'Corruption',       id:'USUAN1600004', file:'epic-omega.mp3',        epic:true, vocal:true},
+  {title:'Interloper',       id:'USUAN1100401', file:'epic-transcendent.mp3', epic:true, vocal:true},
+  {title:'Minima',           id:'USUAN1200053', file:'epic-eternal.mp3',      epic:true, vocal:true},
+  {title:'Hero Down',        id:'USUAN1100880', file:'epic-abyssal.mp3',      epic:true, vocal:true},
+  {title:'Final Battle of the Dark Wizards', id:'USUAN1500085', file:'epic-omega.mp3', epic:true, vocal:true},
   {title:'Virtutes Vocis',   id:'USUAN1100800', file:'vocal-ambient.mp3',     bed:true, vocal:true}
 ];
 const bedTracks = music.map((m, i) => m.bed ? i : -1).filter(i => i >= 0);
@@ -85,7 +85,7 @@ function writeCredits(element) {
   const photoList=document.createElement('ul');
   for (const photo of photos) { const row=document.createElement('li');row.append(`${photo[1]} · `,photoSource(photo));photoList.append(row); }
   const musicHeading=document.createElement('p');
-  musicHeading.append('配乐 · Kevin MacLeod (incompetech.com) · ',makeSource('CC BY 4.0',attributionLicense),' · 现场分段播放与音量渐变；神话及以上曲目截取授权原曲的高潮段（含合唱/人声曲目 Magistar、Final Battle of the Dark Wizards、Corruption），做淡入淡出与响度统一；氛围曲可切到纯人声 Virtutes Vocis。');
+  musicHeading.append('配乐 · Kevin MacLeod (incompetech.com) · ',makeSource('CC BY 4.0',attributionLicense),' · 现场分段播放与音量渐变；神话及以上曲目截取授权原曲的高潮段（含合唱/人声曲目 Interloper、Minima、Hero Down、Final Battle of the Dark Wizards），做淡入淡出与响度统一；氛围曲可切到纯人声 Virtutes Vocis。');
   const musicList=document.createElement('ul');
   for (const track of music) { const row=document.createElement('li');row.append(makeSource(track.title,`https://incompetech.com/music/royalty-free/index.html?isrc=${track.id}`));musicList.append(row); }
   const effects=document.createElement('p');

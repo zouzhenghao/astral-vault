@@ -34,7 +34,7 @@
 | 音频可视化 | AnalyserNode 把真实频谱喂给着色器：低频推光晕、中频推环带、高频推射线 |
 | 演出室 | 默认隐藏的彩蛋观测台：Konami 码 `↑↑↓↓←→←→BA` 或连点页脚 ✧ 七次解锁 |
 
-素材全部由本项目自行整合并标注授权：10 张 ESA/Hubble 真实天体照片、15 首 Kevin MacLeod 配乐（4 首氛围曲含纯人声 + 6 首高潮曲 + 5 首神话以上专属主题曲高潮段，其中 3 首含合唱/人声）、29 个 Kenney CC0 音效、原创循环 GIF，以及**自制程序化实时光环引擎与前五档原创乐句**（授权零风险）。
+素材全部由本项目自行整合并标注授权：10 张 ESA/Hubble 真实天体照片、15 首 Kevin MacLeod 配乐（4 首氛围曲含纯人声 + 6 首高潮曲 + 5 首神话以上专属主题曲高潮段，高档全部含合唱/人声）、29 个 Kenney CC0 音效、原创循环 GIF，以及**自制程序化实时光环引擎与前五档原创乐句**（授权零风险）。
 
 ---
 
@@ -76,12 +76,12 @@
 **主题曲至少 30 秒，越稀有越长**。尘埃—恒星五档为实时合成的原创乐句；**神话及以上改为授权原曲剪出的真实高潮段**，越高档越燃：
 
 - 神话 · 奇点：**Rynos Theme**（30 s，30 s 起）
-- 隐藏 · 星渊：**Magistar**（40 s，43 s 起，合唱 + 铜管）
-- 永夜：**Final Battle of the Dark Wizards**（50 s，78 s 起，史诗合唱）
-- 寂灭：**Killers**（62 s，166 s 起，合唱 + 管弦）
-- 终焉：**Corruption**（76 s，83 s 起，战鼓 + 合唱）
+- 隐藏 · 星渊：**Interloper**（40 s，87 s 起，多段加速推进的合唱）
+- 永夜：**Minima**（50 s，158 s 起，165 BPM 脉动 + 合唱）
+- 寂灭：**Hero Down**（62 s，137 s 起，童声合唱汇成巨型终章）
+- 终焉：**Final Battle of the Dark Wizards**（76 s，191 s 起，最爆发的史诗合唱）
 
-神话中的 **Rynos Theme** 与寂灭的 **Killers** 保留器乐质感，其余三档为明显的人声/合唱曲目，形成「器乐 → 人声」交替的听感。氛围曲还新增可切换的纯人声 **Virtutes Vocis**（无歌词，11 世纪圣咏风格）。
+五首按「慢热 → 加速 → 合唱爆发」的强度递增排列，越高档越燃，高档全部带人声/合唱。神话 **Rynos Theme** 保留你最喜欢的推进感作为起点；氛围曲还可切到纯人声 **Virtutes Vocis**（无歌词，11 世纪圣咏风格）。升格动画会先走完各阶段，落定后主题曲才砸下来，并一直播到音频自然结束。
 
 全部为 Kevin MacLeod / incompetech.com 的 CC BY 4.0 曲目，取能量最高的一段，做淡入淡出与响度统一（112 kbps，单曲 0.4–1.1 MB）。神话以上还叠加随档位加密的真实采样重音，画面用实时频谱低频触发额外粒子爆发与闪电；下一抽开始时停止，背景乐随即恢复。升格反转会先展示较低档位，再逐阶放大倍率。
 
@@ -190,7 +190,7 @@
 | 类别 | 来源 | 许可 |
 |---|---|---|
 | 10 张真实天体照片 | ESA/Hubble（创生之柱、M51、蝴蝶星云、猎户座、船底座、Westerlund 2、触须星系、引力透镜类星体、暗物质碰撞、Trumpler 14） | CC BY 4.0，页面内逐张署名并链接原页 |
-| 15 首配乐 | Kevin MacLeod / incompetech.com（氛围曲 Floating Cities、Galactic Rap、Lightless Dawn、Virtutes Vocis；高潮曲 Inspired、Martian Cowboy、Lost Frontier、Impact Prelude、Heroic Age、Black Vortex；神话以上专属高潮段 Rynos Theme、Magistar、Final Battle of the Dark Wizards、Killers、Corruption） | CC BY 4.0，保留 ISRC 与署名 |
+| 15 首配乐 | Kevin MacLeod / incompetech.com（氛围曲 Floating Cities、Galactic Rap、Lightless Dawn、Virtutes Vocis；高潮曲 Inspired、Martian Cowboy、Lost Frontier、Impact Prelude、Heroic Age、Black Vortex；神话以上专属高潮段 Rynos Theme、Interloper、Minima、Hero Down、Final Battle of the Dark Wizards） | CC BY 4.0，保留 ISRC 与署名 |
 | 29 个音效采样 | Kenney *Sci-Fi Sounds*（原始归档见 `sci-fi-source.zip`） | CC0 1.0 |
 | 循环星流动图 | `media/stellar-current.gif`，由 `make-motion.py` 生成 | 本项目原创 |
 | 光环、粒子、星尘、变异光效、乐句 | `engine.js` / `score.js` 程序化实时生成 | 本项目原创，无第三方授权问题 |

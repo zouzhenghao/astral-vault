@@ -13,9 +13,9 @@ const tiers = [
   {name:'星云', rank:'EPIC',         cn:'史诗', color:'#c597ff', weight:25_000_000_000_000_000n,  seconds:8,    glyph:'✺', names:['潮汐云','紫雾核','脉冲花'],                score:'猎户座来信', cut:1},
   {name:'恒星', rank:'LEGENDARY',    cn:'传说', color:'#ffc66f', weight:4_500_000_000_000_000n,   seconds:14,   glyph:'☉', names:['金冕','双日','焰心'],                     score:'日冕序曲',   cut:2},
   {name:'奇点', rank:'MYTHIC',       cn:'神话', color:'#ff819c', weight:499_989_989_989_999n,     seconds:20,   glyph:'◉', names:['无光眼','坍缩门','逆轨环'],                score:'Rynos Theme',       cut:2},
-  {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:10_000_000_000n,          seconds:30,   glyph:'✷', names:[], score:'Magistar', cut:3, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'], times:[0,2.4,7,11.8,18.6]},
-  {name:'永夜', rank:'ETERNAL',      cn:'永夜', color:'#9fb8ff', weight:10_000_000n,              seconds:38,   glyph:'❂', names:[], score:'Final Battle of the Dark Wizards', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临'], times:[0,2.8,8.4,14,22,30]},
-  {name:'寂灭', rank:'ABYSSAL',      cn:'寂灭', color:'#ff739f', weight:10_000n,                  seconds:48,   glyph:'◍', names:[], score:'Killers', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声'], times:[0,3.2,9.6,16,25.2,34,41]},
+  {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:10_000_000_000n,          seconds:30,   glyph:'✷', names:[], score:'Interloper', cut:3, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'], times:[0,2.4,7,11.8,18.6]},
+  {name:'永夜', rank:'ETERNAL',      cn:'永夜', color:'#9fb8ff', weight:10_000_000n,              seconds:38,   glyph:'❂', names:[], score:'Minima', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临'], times:[0,2.8,8.4,14,22,30]},
+  {name:'寂灭', rank:'ABYSSAL',      cn:'寂灭', color:'#ff739f', weight:10_000n,                  seconds:48,   glyph:'◍', names:[], score:'Hero Down', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声'], times:[0,3.2,9.6,16,25.2,34,41]},
   {name:'终焉', rank:'OMEGA',        cn:'终焉', color:'#fff0c4', weight:1n,                        seconds:60,   glyph:'✶', names:[], score:'Corruption', cut:5, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声','终焉之环'], times:[0,3.8,11.2,18.8,29.4,39.6,48.2,55]}
 ];
 /* 变异：与档位独立判定，再把该卡的概率分母乘以对应倍数。 */
@@ -218,7 +218,7 @@ function parseCard(id) {
 const stage=$('stage'), sky=$('sky'), plateRank=$('plate-rank'), plateName=$('plate-name'),
   plateOdds=$('plate-odds'), cutscene=$('cutscene'), cutFog=$('cut-fog'), cutStar=$('cut-star'),
   cutSymbol=$('cut-symbol'), cutRank=$('cut-rank'), cutName=$('cut-name'), cutOdds=$('cut-odds'),
-  cutMult=$('cut-mult'), cutMut=$('cut-mut'), cutTrack=$('cut-track'),
+  cutMult=$('cut-mult'), cutMut=$('cut-mut'), cutTrack=$('cut-track'), cutPhase=$('cut-phase'),
   announce=$('announce'), announceText=$('announce-text'), beam=$('beam'), flash=$('flash'),
   credit=$('credit'), btnSkip=$('btn-skip'), btnRoll=$('btn-roll'), filters=$('filters'),
   collection=$('collection'), presets=$('presets'), oddsTable=$('odds-table'),
@@ -653,7 +653,7 @@ function startCutscene() {
   cutRank.textContent = `${t.rank} · ${t.cn}`;
   cutName.textContent = card.title;
   cutOdds.textContent = odds.phrase;
-  cutMult.hidden = true; delete cutscene.dataset.escalating;
+  cutMult.hidden = true; cutPhase.hidden = true; delete cutscene.dataset.escalating;
   cutscene.dataset.tier = String(card.tier);
   cutscene.dataset.mut = String(card.mut);
   showMut(card.mut);
@@ -663,8 +663,11 @@ function startCutscene() {
   else {
     if (t.cut >= 2) announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
     AV.engine.burst(card.tier); impact(card.tier);
+    /* 减少动态时没有升格阶梯，动画后立即进主题曲 */
+    if (card.tier >= 5) AV.audio.enterEpic(card.tier, scoreTime(card.tier, mode));
   }
   AV.audio.reveal(card.tier, scoreTime(card.tier, mode), card.mut);
+  if (card.tier >= 5) AV.audio.prepareEpic(card.tier);
 }
 /* 完成全部升格后，切回真实光环并正式揭晓。 */
 function settleReveal() {
@@ -683,6 +686,8 @@ function settleReveal() {
   AV.engine.burst(card.tier); impact(card.tier);
   if (t.cut >= 2) announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
   $('live').textContent = `信号锁定：${t.rank} · ${card.title}`;
+  /* 升格动画全部走完才放主题曲：先看到阶段推进，再听到高潮砸下来 */
+  if (card.tier >= 5) AV.audio.enterEpic(card.tier, scoreTime(card.tier, active.mode));
 }
 function animate(now) {
   if (!active) return;
@@ -692,6 +697,7 @@ function animate(now) {
     frame = requestAnimationFrame(animate); return;
   }
   const t = Math.max(0, (now - active.started) / 1000), card = active.card, tier = tiers[card.tier];
+  btnRoll.style.setProperty('--roll-progress', Math.min(1, t / runTime(card, active.mode)).toFixed(3));
   if (!active.revealing) { active.revealing = true; AV.engine.setCharge(0); startCutscene(); }
   /* 升格反转：每阶停留 step 秒，"以为普通，其实越来越稀有"。
      用 floor 而非 1+floor：保证第一阶（伪装档）也能完整显示 step 秒，否则只有一阶时会被瞬间跳过。 */
@@ -709,6 +715,11 @@ function animate(now) {
     if (ph !== active.phase || extra !== active.extra) {
       active.phase = ph; active.extra = extra;
       const deepest = ph >= tier.chapters.length;
+      cutPhase.hidden = false;
+      cutPhase.textContent = deepest
+        ? `深层回响 · 第 ${extra} 层`
+        : `阶段 ${ph + 1} / ${tier.chapters.length} · ${tier.chapters[ph]}`;
+      cutPhase.classList.remove('pop'); void cutPhase.offsetWidth; cutPhase.classList.add('pop');
       cutTrack.textContent = deepest
         ? `深层回响 · ${extra} / ${card.depth} · 专属曲 ${tier.score}`
         : `${tier.chapters[ph]} · 专属曲 ${tier.score}`;
@@ -734,12 +745,14 @@ function finish() {
   if (!active) return;
   cancelAnimationFrame(frame);
   const {card, demo, odds, mode} = active;
-  AV.audio.stopTransient(card.tier >= 5 && mode === 0 && !demo);
+  /* 神话以上主题曲播到音频自然结束，不在演出结束时硬切 */
+  AV.audio.stopTransient(card.tier >= 5 && !demo);
   active = null;
-  cutscene.hidden = true; beam.hidden = true;
+  cutscene.hidden = true; beam.hidden = true; cutPhase.hidden = true;
   AV.engine.setCharge(0);
   stage.dataset.phase = 'reveal'; AV.engine.setPhase('reveal');
   busy(false);
+  btnRoll.style.setProperty('--roll-progress','0');
   if (!demo) { equip(card); renderRecent(card, odds); }
   else { plateRank.textContent = 'DEMO'; plateName.textContent = card.title; plateOdds.textContent = `试看 · ${odds.phrase}`; }
   $('live').textContent = demo ? `试看完成：${card.title}` : `抽到${tiers[card.tier].cn}光环 ${card.title}，${odds.phrase}`;
@@ -771,8 +784,8 @@ function perform(card, demo, odds, delay, mode = 0) {
 }
 function drawOnce() {
   if (active) return;
-  /* 上一抽若保留了神话以上主题曲，在这里统一切断，避免两首歌叠在一起 */
-  AV.audio.stopTransient(); AV.audio.stopScore();
+  /* 保留上一首主题曲到自然结束；新的高档曲目会在 cue() 里替换它 */
+  AV.audio.stopTransient(true); AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
   if (state.tide === 0 && randomInt(100) < tideChance()) startTide();
   const tide = state.tide > 0;
@@ -819,7 +832,7 @@ function drawOnce() {
 }
 function preview(card) {
   if (active) return;
-  AV.audio.stopTransient(); AV.audio.stopScore();
+  AV.audio.stopTransient(true); AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
   stage.scrollIntoView({block:'center', behavior:state.reduced ? 'instant' : 'smooth'});
   perform(card, true, tierOdds(card.tier, card), 0, 0);
@@ -904,7 +917,7 @@ labToggle.addEventListener('click', () => {
   clearTimeout(tapTimer); tapTimer = setTimeout(() => { taps = 0; }, 1600);
 });
 /* 隐藏注入渠道：双击观测台标题才出现校验框；口令由字符码拼出，仓库里没有明文 */
-const GATE_PIN = String.fromCharCode(0x31, 0x34, 0x35, 0x31, 0x34);
+const GATE_PIN = String.fromCharCode(0x31, 0x31, 0x34, 0x35, 0x31, 0x34);
 const gate = $('cheat-gate'), pin = $('cheat-pin'), cheatPanel = $('cheat-panel');
 function buildCheat() {
   if (cheatPanel.dataset.ready) return;

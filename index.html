@@ -40,6 +40,7 @@
         <div class="cut-fog" id="cut-fog"></div>
         <div class="cut-star" id="cut-star" aria-hidden="true">✦</div>
         <div class="cut-symbol" id="cut-symbol" aria-hidden="true"></div>
+        <div class="cut-phase" id="cut-phase" hidden></div>
         <div class="cut-banner">
           <div class="cut-rank" id="cut-rank"></div>
           <div class="cut-name" id="cut-name"></div>
@@ -126,7 +127,7 @@
     <p>所有概率统一显示为整数「<code>1 in N</code>」（四舍五入到最接近的整数分母，不出现小数点）；分母超过 24 位时用 10 的整数次幂表示。右侧细条表示该档在当前状态下的实际占比。</p>
     <p><b>星潮</b>：每一抽有 6% 概率降临，持续 5 抽，期间非普通档按 ×3 倍率饱和叠加。星潮与幸运率池是乘法叠加，两者同时生效时普通档依然保留余量，不会出现加成被上限吞掉的情况。概率面板会实时显示当前实际概率。</p>
     <p><b>变异</b>：抽到光环后独立判定是否携带变异，变异会把该卡的概率分母再乘一个倍数——棱镜 <code>1 in 4</code>、虚空 <code>1 in 10</code>、双生 <code>1 in 40</code>、虹彩 <code>1 in 200</code>、神铸 <code>1 in 1000</code>。变异光环有独立的色散 / 反相 / 对称 / 虹流 / 鎏金光效、专属音效与图鉴条目。</p>
-    <p><b>主题曲</b>：尘埃—恒星五档为实时合成的原创乐句；<b>神话及以上使用 Kevin MacLeod 授权曲目的真实高潮段</b>（Rynos Theme / Magistar / Final Battle of the Dark Wizards / Killers / Corruption，30–76 秒，越高档越长越燃），其中星渊、永夜、终焉为明显的人声/合唱曲目，经淡入淡出与响度统一处理，并叠加随档位加密的采样重音和频谱驱动的粒子爆发。氛围曲目也可切成纯人声 Virtutes Vocis。完整署名与改动说明见下方素材授权。</p>
+    <p><b>主题曲</b>：尘埃—恒星五档为实时合成的原创乐句；<b>神话及以上使用 Kevin MacLeod 授权曲目的真实高潮段</b>（Rynos Theme / Interloper / Minima / Hero Down / Final Battle of the Dark Wizards，30–76 秒，越高档越长越燃），高档全部带人声/合唱，按慢热→加速→爆发的强度递增排列，经淡入淡出与响度统一处理。升格动画先走完阶段，主题曲随后砸下并播到自然结束；音效自动让位给音乐。氛围曲目也可切成纯人声 Virtutes Vocis。完整署名与改动说明见下方素材授权。</p>
     <p>四道深层光环的基础概率依次为星渊 <code>1 in 100,000,000</code>、永夜 <code>1 in 100,000,000,000</code>、寂灭 <code>1 in 100,000,000,000,000</code>、终焉 <code>1 in 1,000,000,000,000,000,000</code>。命中后以公平随机逐层加深，恰好第 n 层的概率再乘 <code>2⁻ⁿ</code>，层数无上限且每层独立计入图鉴。收藏只保存在当前浏览器。</p>
     <div id="credits"></div>
   </details>
@@ -143,7 +144,7 @@
       <small class="error" id="depth-error" role="status"></small>
     </div>
     <div id="cheat-gate" class="cheat-gate" hidden>
-      <input type="password" id="cheat-pin" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="校验码" placeholder="·····">
+      <input type="password" id="cheat-pin" inputmode="numeric" maxlength="10" autocomplete="off" aria-label="校验码" placeholder="······">
       <button type="button" id="btn-cheat-unlock" class="cheat-btn">校验</button>
     </div>
     <div id="cheat-panel" class="cheat-panel" hidden></div>

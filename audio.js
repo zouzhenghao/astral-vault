@@ -7,7 +7,8 @@ AV.audio = (function () {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   let ctx, master, comp, analyser, bedBus, cueBus, fxBus, scoreBus, bedEl, bedSrc;
   let cueEl, cueSrc, cueBufferSrc, verbBus, verb;
-  const cueBuffers = new Map();
+  /* 压缩字节与解码后的 PCM 分开缓存：后台只下载 mp3，避免一次性把 11 首曲子解成数百 MB AudioBuffer */
+  const cueData = new Map(), decodedCues = new Map(), decoding = new Map();
   const voices = [];
   const noiseVoices = [];
   const scoreVoices = [];
@@ -52,6 +53,7 @@ AV.audio = (function () {
       bedEl=new Audio(); bedEl.loop=true; bedEl.preload='auto';
       bedSrc=ctx.createMediaElementSource(bedEl); bedSrc.connect(bedBus);
       cueEl=new Audio(); cueEl.preload='none';
+      cueEl.onended=()=>{ if(bedBus&&ctx) bedBus.gain.setTargetAtTime(.55,ctx.currentTime,.25); status('主题曲播放完毕'); };
       cueSrc=ctx.createMediaElementSource(cueEl); cueSrc.connect(cueBus);
       if(typeof loadSamples==='function') loadSamples(ctx);
       setTimeout(preloadCues, 1500);
@@ -59,21 +61,34 @@ AV.audio = (function () {
     if(ctx.state==='suspended') ctx.resume().catch(()=>{});
     return true;
   }
-  /* 高潮曲按需解码；后台依次预载，避免一次性拉取过多 */
-  function cueBuffer(id){
-    if(!cueBuffers.has(id)){
-      const p = location.protocol==='file:' ? Promise.resolve(null)
-        : fetch(mediaBase+music[id].file)
-            .then(r=>r.ok?r.arrayBuffer():Promise.reject())
-            .then(b=>ctx.decodeAudioData(b)).catch(()=>null);
-      cueBuffers.set(id,p);
+  /* 只下载压缩字节；解码在真正命中该档位时才发生，且同一曲只解一次 */
+  function cueBytes(id){
+    if(!cueData.has(id)){
+      cueData.set(id, location.protocol==='file:' ? Promise.resolve(null)
+        : fetch(mediaBase+music[id].file).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
     }
-    return cueBuffers.get(id);
+    return cueData.get(id);
+  }
+  function cueBuffer(id){
+    if(decodedCues.has(id)) return Promise.resolve(decodedCues.get(id));
+    if(decoding.has(id)) return decoding.get(id);
+    const p = (async () => {
+      const bytes = await cueBytes(id);
+      if(!bytes || !ctx) return null;
+      try {
+        const buf = await ctx.decodeAudioData(bytes.slice(0));
+        decodedCues.set(id, buf);
+        return buf;
+      } catch { return null; }
+      finally { decoding.delete(id); }
+    })();
+    decoding.set(id, p);
+    return p;
   }
   function preloadCues(){
     if(!ctx||location.protocol==='file:')return;
     const ids=[...new Set(Object.values(cuePlan).map(p=>p[0]))];
-    ids.reduce((chain,id)=>chain.then(()=>cueBuffer(id)),Promise.resolve());
+    ids.reduce((chain,id)=>chain.then(()=>cueBytes(id)),Promise.resolve());
   }
   function bpm(track){ return track.beat ? `${Math.round(60/track.beat)} BPM` : ''; }
   function setTrack(i, fromTide){
@@ -255,9 +270,21 @@ AV.audio = (function () {
     /* 神话及以上改用授权原曲剪出的真实高潮段，合成乐句只留给下层档位，避免互相打架。 */
     if(tier<5 && typeof playRevealScore==='function' && seconds>0)
       playRevealScore(tier,(hz,e,d,dur,g,type,swell)=>tone(hz,e,d,dur,g,type,swell,scoreBus),seconds);
-    if(tier>=5) epicAccents(tier, seconds);
-    if(tier>=4) cue(tier);
+    /* 神话以上的主题曲不在这里起：等升格动画落定后由 enterEpic() 接手 */
+    if(tier===4) cue(tier);
     if(mut>0) mutation(mut);
+  }
+  /* 升格动画期间后台预热解码，落定时零延迟起播 */
+  function prepareEpic(tier){
+    if(!on||!ctx||tier<5)return;
+    const plan=cuePlan[Math.min(9,Math.max(4,tier))];
+    if(plan) cueBuffer(plan[0]);
+  }
+  /* 动画落定后才进音乐：先有画面推进，再有高潮段砸下来 */
+  function enterEpic(tier, seconds){
+    if(!on||!ctx||tier<5)return;
+    epicAccents(tier, seconds);
+    cue(tier);
   }
   /* 神话及以上：在真实主题曲上叠一整套「乐队」——底鼓、次低频、琶音、气浪与采样重音 */
   function epicAccents(tier, seconds){
@@ -267,30 +294,31 @@ AV.audio = (function () {
     const steps=Math.floor(seconds/beat);
     const names=['clang','shimmer','laser','bell','impact','boom','surge','slam'];
     /* 贯穿全曲的次低频衬底：越高档越厚 */
-    sub(.05,seconds-.1,.05+(tier-5)*.012,44+(tier-5)*3);
+    /* 所有叠音压低：它们是调味，授权主题曲才是主菜 */
+    sub(.05,seconds-.1,.03+(tier-5)*.007,44+(tier-5)*3);
     for(let i=0;i<steps;i++){
       const at=i*beat;
       /* 四拍循环的底鼓，重拍更狠 */
       if(i%4===0 || tier>=8){
-        kick(at,i%4===0?.16+(tier-5)*.018:.075);
-        sfx(i%8===0?'boom':'impact',.055+(tier-5)*.01,at);
+        kick(at,i%4===0?.09+(tier-5)*.01:.045);
+        sfx(i%8===0?'boom':'impact',.032+(tier-5)*.006,at);
       }
-      if(i%2===1) sfx('tick',.035,at,1.02);
+      if(i%2===1) sfx('tick',.018,at,1.02);
       /* 每两拍一层采样重音，密度随档位递增 */
       if(i%2===0){
-        sfx(names[(i/2+tier)%names.length],.075+(tier-5)*.012,at,1+(i%3)*.025);
+        sfx(names[(i/2+tier)%names.length],.042+(tier-5)*.007,at,1+(i%3)*.025);
       }
       /* 琶音级联：越高档音区越密 */
       if(i%4===0){
         const root=261.63*2**(((tier-5)*2)/12);
         [0,4,7,12,16].slice(0,3+(tier-5)).forEach((n,j)=>{
           const hz=root*2**(n/12);
-          tone(hz,hz*1.005,at+j*.055,.6,.024+(tier-5)*.004,'sine',true);
+          tone(hz,hz*1.005,at+j*.055,.6,.014+(tier-5)*.002,'sine',true);
         });
       }
       /* 每 8 拍一次气浪扫频，给长段落持续的推进感 */
-      if(i%8===4) noise(1.1,.06+(tier-5)*.012,at,4200+(tier-5)*700,1.3);
-      if(tier>=8 && i%8===6) noise(.55,.085,at,7200,1.5);
+      if(i%8===4) noise(1.1,.035+(tier-5)*.007,at,4200+(tier-5)*700,1.3);
+      if(tier>=8 && i%8===6) noise(.55,.05,at,7200,1.5);
     }
   }
   /* 变异加冕：高音区琶音 + 闪烁，越稀有的变异层数越多 */
@@ -349,6 +377,17 @@ AV.audio = (function () {
     if(buf){
       stopCue();
       cueBufferSrc=ctx.createBufferSource();cueBufferSrc.buffer=buf;
+      const src=cueBufferSrc;
+      /* 自然播完才恢复背景乐；中途不再被演出结束或下一抽硬切 */
+      src.onended=()=>{
+        if(cueBufferSrc!==src)return;
+        cueBufferSrc=null;
+        if(bedBus&&ctx) bedBus.gain.setTargetAtTime(.55,ctx.currentTime,.25);
+        if(fxBus&&ctx) fxBus.gain.setTargetAtTime(.85,ctx.currentTime,.25);
+        status('主题曲播放完毕');
+      };
+      /* 音乐进来时把音效让到背景，高潮段永远是最响的那一层 */
+      if(fxBus&&ctx) fxBus.gain.setTargetAtTime(.45,ctx.currentTime,.15);
       cueBufferSrc.connect(cueBus);cueBufferSrc.start(0,Math.min(offset,Math.max(0,buf.duration-6)));
     }else{
       cueEl.src=mediaBase+music[id].file;
@@ -364,6 +403,7 @@ AV.audio = (function () {
     if(cueBufferSrc){try{cueBufferSrc.stop();cueBufferSrc.disconnect();}catch{};cueBufferSrc=null;}
     try{cueEl.pause();}catch{}
     if(bedBus&&ctx) bedBus.gain.setTargetAtTime(.55,ctx.currentTime,.12);
+    if(fxBus&&ctx) fxBus.gain.setTargetAtTime(.85,ctx.currentTime,.12);
   }
   function hiddenPhase(phase,layer,tier=6){
     if(!on||!ctx)return;
@@ -423,7 +463,7 @@ AV.audio = (function () {
     document.addEventListener('keydown', unlock);
   }
   return {statusSink,enable,toggle,setTrack,nextBed,setVolume,beatDelay,levels,spectrum,ui,riser,dust,combo,bless,milestone,heat,
-    preRoll,reveal,mutation,escalate,cue,hiddenPhase,tide,stopTransient,stopScore,stopAll,
+    preRoll,reveal,prepareEpic,enterEpic,mutation,escalate,cue,hiddenPhase,tide,stopTransient,stopScore,stopAll,
     get on(){return on;}, get ready(){return !!ctx;}, get started(){return started;},
     get track(){return trackIndex;}};
 })();
