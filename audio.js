@@ -4,10 +4,11 @@
 window.AV = window.AV || {};
 AV.audio = (function () {
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  let ctx, master, comp, bedBus, cueBus, fxBus, bedEl, bedSrc;
+  let ctx, master, comp, bedBus, cueBus, fxBus, scoreBus, bedEl, bedSrc;
   let cueEl, cueSrc, cueBufferSrc;
   const cueBuffers = new Map();
   const voices = [];
+  const scoreVoices = [];
   let on = true, started = false, trackIndex = 0, volume = .6;
   let cuePlan = [[2,2],[3,2],[4,3]];
   const onStatus = [];
@@ -25,6 +26,7 @@ AV.audio = (function () {
       bedBus=ctx.createGain(); bedBus.gain.value=.55; bedBus.connect(master);
       cueBus=ctx.createGain(); cueBus.gain.value=.7; cueBus.connect(master);
       fxBus=ctx.createGain(); fxBus.gain.value=.85; fxBus.connect(master);
+      scoreBus=ctx.createGain(); scoreBus.gain.value=.68; scoreBus.connect(master);
       bedEl=new Audio(); bedEl.loop=true; bedEl.preload='auto';
       bedSrc=ctx.createMediaElementSource(bedEl); bedSrc.connect(bedBus);
       cueEl=new Audio(); cueEl.preload='none';
@@ -73,7 +75,7 @@ AV.audio = (function () {
     if(d<.07)d+=track.beat;
     return d;
   }
-  function tone(hz,endHz,delay,dur,gain,type='sine',swell=false){
+  function tone(hz,endHz,delay,dur,gain,type='sine',swell=false,bus=fxBus){
     if(!on||!ctx)return;
     const at=ctx.currentTime+delay;
     const osc=ctx.createOscillator(),amp=ctx.createGain();
@@ -83,9 +85,10 @@ AV.audio = (function () {
     amp.gain.setValueAtTime(.0001,at);
     amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain),at+dur*(swell?.72:.13));
     amp.gain.exponentialRampToValueAtTime(.0001,at+dur);
-    osc.connect(amp);amp.connect(fxBus);osc.start(at);osc.stop(at+dur+.02);
-    voices.push(osc);
-    osc.onended=()=>{try{osc.disconnect();amp.disconnect();}catch{};voices.splice(voices.indexOf(osc),1);};
+    osc.connect(amp);amp.connect(bus);osc.start(at);osc.stop(at+dur+.02);
+    (bus===scoreBus?scoreVoices:voices).push(osc);
+    osc.onended=()=>{try{osc.disconnect();amp.disconnect();}catch{};
+      const list=bus===scoreBus?scoreVoices:voices, i=list.indexOf(osc); if(i>=0)list.splice(i,1);};
   }
   function sfx(name,amount=.22,delay=0){
     if(!on||!ctx)return;
@@ -101,10 +104,21 @@ AV.audio = (function () {
     const names=['confirmation','shimmer','field','bell','impact','rift'];
     for(let i=0;i<=Math.min(tier,5);i++) sfx(names[i],.17,i*.055);
     if(typeof playRevealScore==='function')
-      playRevealScore(tier,(hz,e,d,dur,g,type,swell)=>tone(hz,e,d,dur,g,type,swell),seconds);
+      playRevealScore(tier,(hz,e,d,dur,g,type,swell)=>tone(hz,e,d,dur,g,type,swell,scoreBus),seconds);
     if(tier>=3) tone(83,45,.06,.5+tier*.08,.18,'triangle');
     if(tier>=4) tone(880,450,.35,.9,.08,'sine');
     if(tier>=4) cue(tier);
+  }
+  /* 升格反转：每一阶都加一层鼓点、音区与主音，越翻越震撼 */
+  function escalate(step,tier){
+    if(!on||!ctx)return;
+    const gain=.06+step*.035;
+    sfx(step%2?'shimmer':'field',.12+step*.03,0);
+    tone(120+step*46,58+step*30,0,.42+gain*2,.13+step*.02,'triangle');
+    [0,4,7,12].forEach((n,i)=>tone(392*2**(n/12)*(1+step*.09),392*2**(n/12),i*.035,.55,.035+step*.008,'sine',true));
+    if(step>=2) sfx('impact',.12+step*.03,.04);
+    if(step>=4) sfx('collapse',.2,.06);
+    if(step>=6) { sfx('rift',.26); tone(49,29,0,1.5,.24,'triangle'); }
   }
   async function cue(tier){
     if(!on||!ctx)return;
@@ -129,21 +143,35 @@ AV.audio = (function () {
     try{cueEl.pause();}catch{}
     if(bedBus&&ctx) bedBus.gain.setTargetAtTime(.55,ctx.currentTime,.12);
   }
-  function hiddenPhase(phase,layer){
+  function hiddenPhase(phase,layer,tier=6){
     if(!on||!ctx)return;
-    if(phase===1){sfx('engine',.2);tone(48,93,0,2,.2,'triangle',true);tone(190,77,.17,1.7,.12,'sine',true);return;}
-    if(phase===2){sfx('rift',.28);sfx('collapse',.2,.1);tone(145,34,0,1.4,.24,'triangle');[541,807,1223,1847].forEach((h,i)=>tone(h,h*.63,i*.07,.47,.06,'triangle'));return;}
-    if(phase===3){sfx('surge',.3);for(let i=0;i<9;i++)tone(90+i*55,245+i*117,i*.14,.73,.09,'triangle',true);return;}
-    if(phase===4){[130.81,196,261.63,329.63,392,523.25,659.25,783.99].forEach((h,i)=>tone(h,h,i*.12,2.85-i*.12,.11,'sine'));tone(72,30,0,1.8,.26,'triangle');return;}
+    const gain=1+(tier-6)*.16;
+    if(phase===1){sfx('engine',.2*gain);tone(48,93,0,2,.2*gain,'triangle',true);tone(190,77,.17,1.7,.12*gain,'sine',true);return;}
+    if(phase===2){sfx('rift',.28*gain);sfx('collapse',.2*gain,.1);tone(145,34,0,1.4,.24*gain,'triangle');[541,807,1223,1847].forEach((h,i)=>tone(h,h*.63,i*.07,.47,.06*gain,'triangle'));return;}
+    if(phase===3){sfx('surge',.3*gain);for(let i=0;i<9;i++)tone(90+i*55,245+i*117,i*.14,.73,.09*gain,'triangle',true);return;}
+    if(phase===4){[130.81,196,261.63,329.63,392,523.25,659.25,783.99].forEach((h,i)=>tone(h,h,i*.12,2.85-i*.12,.11*gain,'sine'));tone(72,30,0,1.8,.26*gain,'triangle');return;}
     const oct=1+Number((layer||0n)%7n)*.13;
-    [174,261,348,522,696,1044].forEach((h,i)=>tone(h*oct,h*oct,i*.09,.86+i*.08,.075,'sine'));
-    tone(88,41,0,.7,.16,'triangle');
+    [174,261,348,522,696,1044].forEach((h,i)=>tone(h*oct,h*oct,i*.09,.86+i*.08,.075*gain,'sine'));
+    if(tier>=7) [233,349,466,698].forEach((h,i)=>tone(h*oct,h*oct*1.5,i*.06,1.1,.05*gain,'triangle',true));
+    if(tier>=8) tone(58,26,0,1.8,.22*gain,'triangle');
+    if(tier>=9) [0,7,12,19,24].forEach((n,i)=>tone(523*2**(n/12),523*2**(n/12),i*.11,2.2,.04*gain,'sine',true));
+    tone(88,41,0,.7,.16*gain,'triangle');
   }
-  function stopAll(){
+  function stopTransient(){
     stopCue();
     for(const o of voices.slice()){try{o.stop();}catch{}}
     voices.length=0;
     if(typeof stopSamples==='function') stopSamples();
+  }
+  function stopAll(){
+    stopTransient();
+    for(const o of scoreVoices.slice()){try{o.stop();}catch{}}
+    scoreVoices.length=0;
+  }
+  /* 新一抽开始时切断上一首主题曲 */
+  function stopScore(){
+    for(const o of scoreVoices.slice()){try{o.stop();}catch{}}
+    scoreVoices.length=0;
   }
   function enable(){
     if(!ensure())return false;
@@ -164,6 +192,6 @@ AV.audio = (function () {
     document.addEventListener('pointerdown', unlock, {passive:true});
     document.addEventListener('keydown', unlock);
   }
-  return {statusSink,enable,toggle,setTrack,setVolume,beatDelay,preRoll,reveal,cue,hiddenPhase,stopAll,
+  return {statusSink,enable,toggle,setTrack,setVolume,beatDelay,preRoll,reveal,escalate,cue,hiddenPhase,stopTransient,stopScore,stopAll,
     get on(){return on;}, get ready(){return !!ctx;}, get started(){return started;}};
 })();

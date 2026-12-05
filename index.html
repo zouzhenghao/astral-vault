@@ -42,6 +42,7 @@
           <div class="cut-rank" id="cut-rank"></div>
           <div class="cut-name" id="cut-name"></div>
           <div class="cut-chance">CHANCE OF <b id="cut-odds"></b></div>
+          <div class="cut-mult" id="cut-mult" hidden></div>
           <div class="cut-track" id="cut-track"></div>
         </div>
       </div>
@@ -79,21 +80,26 @@
     <p class="hint">点已发现的光环可装备到展示台，或重播它的专属揭晓演出。</p>
   </section>
 
-  <section class="panel">
-    <div class="panel-head"><h2>演出室</h2><small>试看不计入收藏</small></div>
-    <div class="presets" id="presets"></div>
-    <div class="demo-row"><label>星渊层数 <input type="text" id="depth" inputmode="numeric" value="1" autocomplete="off"></label><button type="button" id="btn-preview-hidden">试看隐藏演出</button><small class="error" id="depth-error" role="status"></small></div>
-  </section>
-
   <details class="panel rules">
     <summary>概率、规则与素材授权</summary>
     <div class="odds-table" id="odds-table"></div>
-    <p>每一抽都是独立的密码学无偏随机抽样。连续 9 次未达到史诗后触发概率保护：普通档降低 10 个百分点，史诗档提高 10 个百分点，直到抽出史诗或更高。每轮随机获得 1–50 点运气；累计 10 次单抽后该值翻倍，并在下一抽以对应百分比进入「双倍稀有率池」（非普通档权重乘二，普通档吸收差额），消耗后重新掷出基础运气。</p>
-    <p>星渊整档基础概率为 <code>1 in 100,000,000</code>。命中后以公平随机逐层加深，恰好第 n 层的概率为 <code>1 in (100,000,000 × 2ⁿ)</code>，层数无上限，每层独立计入图鉴。收藏只保存在当前浏览器。</p>
+    <p>每一抽都是独立的密码学无偏随机抽样，概率池总量 <code>10^18</code>。连续 9 次未达到史诗后触发概率保护：普通档降低 10 个百分点，史诗档提高 10 个百分点，直到抽出史诗或更高。每轮随机获得 1–50 点运气；累计 10 次单抽后该值翻倍，并在下一抽以对应百分比进入「双倍稀有率池」（非普通档权重乘二，普通档吸收差额），消耗后重新掷出基础运气。</p>
+    <p>四道深层光环的基础概率依次为星渊 <code>1 in 100,000,000</code>、永夜 <code>1 in 100,000,000,000</code>、寂灭 <code>1 in 100,000,000,000,000</code>、终焉 <code>1 in 1,000,000,000,000,000,000</code>。命中后以公平随机逐层加深，恰好第 n 层的概率再乘 <code>2⁻ⁿ</code>，层数无上限且每层独立计入图鉴。收藏只保存在当前浏览器。</p>
     <div id="credits"></div>
   </details>
 
-  <footer class="footer"><span>星渊档案 · 实时光环观测</span><span>无付费 · 无账号 · 本机存档</span></footer>
+  <section class="lab" id="lab" hidden>
+    <div class="panel-head"><h2>观测台</h2><small>试看不计入收藏</small></div>
+    <div class="presets" id="presets"></div>
+    <div class="demo-row">
+      <label>深层 <select id="lab-tier" aria-label="深层档位"></select></label>
+      <label>层数 <input type="text" id="depth" inputmode="numeric" value="1" autocomplete="off"></label>
+      <button type="button" id="btn-preview-hidden">试看深层演出</button>
+      <small class="error" id="depth-error" role="status"></small>
+    </div>
+  </section>
+
+  <footer class="footer"><span>星渊档案 · 实时光环观测</span><span>无付费 · 无账号 · 本机存档</span><button type="button" class="sigil" id="lab-toggle" aria-pressed="false" aria-label="观测台">✧</button></footer>
   <div class="sr" role="status" aria-live="polite" id="live"></div>
 </div>
 

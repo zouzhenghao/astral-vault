@@ -2,15 +2,19 @@
 /* 星渊档案 · 抽取流程与界面编排 */
 (function () {
 const $ = id => document.getElementById(id);
-const SCALE = 100_000_000;
+/* 概率池 SCALE = 10^18。深层档权重更小，逐层再用公平二选一加深，无预设下限。 */
+const SCALE = 1_000_000_000_000_000_000n;
 const tiers = [
-  {name:'尘埃', rank:'COMMON',       cn:'普通', color:'#bbc3e0', weight:65_000_000, seconds:.6,  glyph:'✧', names:['微光尘','碎岩','静默冰核'],           score:'尘光',       cut:0},
-  {name:'辉石', rank:'UNCOMMON',     cn:'少见', color:'#77b7ff', weight:24_000_000, seconds:.9,  glyph:'◇', names:['磁晶','蓝潮石','共振晶'],               score:'蓝潮',       cut:0},
-  {name:'极光', rank:'RARE',         cn:'稀有', color:'#68f4d2', weight:8_000_000,  seconds:1.4, glyph:'❋', names:['极光带','离子羽','光帆'],                 score:'极光之帆',   cut:1},
-  {name:'星云', rank:'EPIC',         cn:'史诗', color:'#c597ff', weight:2_500_000,  seconds:2.1, glyph:'✺', names:['潮汐云','紫雾核','脉冲花'],                score:'猎户座来信', cut:1},
-  {name:'恒星', rank:'LEGENDARY',    cn:'传说', color:'#ffc66f', weight:450_000,    seconds:3,   glyph:'☉', names:['金冕','双日','焰心'],                     score:'日冕序曲',   cut:2},
-  {name:'奇点', rank:'MYTHIC',       cn:'神话', color:'#ff819c', weight:49_999,     seconds:4.5, glyph:'◉', names:['无光眼','坍缩门','逆轨环'],                score:'引力赞歌',   cut:2},
-  {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:1,          seconds:12,  glyph:'✷', names:[],                                      score:'星河重生',   cut:3}
+  {name:'尘埃', rank:'COMMON',       cn:'普通', color:'#bbc3e0', weight:650_000_000_000_000_000n, seconds:2.6,  glyph:'✧', names:['微光尘','碎岩','静默冰核'],           score:'尘光',       cut:0},
+  {name:'辉石', rank:'UNCOMMON',     cn:'少见', color:'#77b7ff', weight:240_000_000_000_000_000n, seconds:3.2,  glyph:'◇', names:['磁晶','蓝潮石','共振晶'],               score:'蓝潮',       cut:0},
+  {name:'极光', rank:'RARE',         cn:'稀有', color:'#68f4d2', weight:80_000_000_000_000_000n,  seconds:5.5,  glyph:'❋', names:['极光带','离子羽','光帆'],                 score:'极光之帆',   cut:1},
+  {name:'星云', rank:'EPIC',         cn:'史诗', color:'#c597ff', weight:25_000_000_000_000_000n,  seconds:8,    glyph:'✺', names:['潮汐云','紫雾核','脉冲花'],                score:'猎户座来信', cut:1},
+  {name:'恒星', rank:'LEGENDARY',    cn:'传说', color:'#ffc66f', weight:4_500_000_000_000_000n,   seconds:14,   glyph:'☉', names:['金冕','双日','焰心'],                     score:'日冕序曲',   cut:2},
+  {name:'奇点', rank:'MYTHIC',       cn:'神话', color:'#ff819c', weight:499_989_989_989_999n,     seconds:20,   glyph:'◉', names:['无光眼','坍缩门','逆轨环'],                score:'引力赞歌',   cut:2},
+  {name:'星渊', rank:'TRANSCENDENT', cn:'隐藏', color:'#e9daff', weight:10_000_000_000n,          seconds:30,   glyph:'✷', names:[], score:'星河重生', cut:3, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生'], times:[0,2.4,7,11.8,18.6]},
+  {name:'永夜', rank:'ETERNAL',      cn:'永夜', color:'#9fb8ff', weight:10_000_000n,              seconds:38,   glyph:'❂', names:[], score:'永夜低语', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临'], times:[0,2.8,8.4,14,22,30]},
+  {name:'寂灭', rank:'ABYSSAL',      cn:'寂灭', color:'#ff739f', weight:10_000n,                  seconds:48,   glyph:'◍', names:[], score:'寂灭回响', cut:4, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声'], times:[0,3.2,9.6,16,25.2,34,41]},
+  {name:'终焉', rank:'OMEGA',        cn:'终焉', color:'#fff0c4', weight:1n,                        seconds:60,   glyph:'✶', names:[], score:'终焉交响', cut:5, chapters:['临界静默','引力聚焦','星门碎裂','穿越视界','星河重生','永夜降临','寂灭回声','终焉之环'], times:[0,3.8,11.2,18.8,29.4,39.6,48.2,55]}
 ];
 
 /* ---------- 无偏随机 ---------- */
@@ -20,29 +24,43 @@ function randomInt(max) {
   do { crypto.getRandomValues(word); } while (word[0] >= limit);
   return word[0] % max;
 }
+/* 从 [0,max) 取无偏 BigInt：拒绝采样，max 可达 10^18 以上。 */
+function randomBig(max) {
+  const bytes = Math.ceil(max.toString(2).length / 8);
+  const buf = new Uint8Array(bytes + 1);
+  const ceiling = 1n << BigInt((bytes + 1) * 8);
+  const limit = ceiling - ceiling % max;
+  let v;
+  do {
+    crypto.getRandomValues(buf);
+    v = 0n;
+    for (const b of buf) v = (v << 8n) | BigInt(b);
+  } while (v >= limit);
+  return v % max;
+}
 function rollLuck() { return 1 + randomInt(50); }
 
 /* ---------- 概率池 ---------- */
 function weightAt(i, protect, doubled = false) {
-  const base = tiers[i].weight + (protect ? (i === 0 ? -10_000_000 : i === 3 ? 10_000_000 : 0) : 0);
+  const base = tiers[i].weight + (protect ? (i === 0 ? -65_000_000_000_000_000n : i === 3 ? 65_000_000_000_000_000n : 0n) : 0n);
   if (!doubled) return base;
-  return i === 0 ? 2 * base - SCALE : 2 * base;
+  return i === 0 ? 2n * base - SCALE : 2n * base;
 }
 function effectiveWeight(i, protect, luckValue) {
   const a = weightAt(i, protect), b = weightAt(i, protect, true);
-  return (a * (100 - luckValue) + b * luckValue) / 100;
+  return (a * BigInt(100 - luckValue) + b * BigInt(luckValue)) / 100n;
 }
 function makeCard(tier, variant) {
-  const depth = tier === 6 ? BigInt(variant) : 0n;
+  const depth = tier >= 6 ? BigInt(variant) : 0n;
   return {tier, depth, id:`${tier}:${variant}`,
-    title: tier === 6 ? `星渊 · 第 ${depth} 层` : tiers[tier].names[variant]};
+    title: tier >= 6 ? `${tiers[tier].name} · 第 ${depth} 层` : tiers[tier].names[variant]};
 }
 function drawCard(streak, luckValue) {
   const doubled = luckValue > 0 && randomInt(100) < luckValue;
-  let ticket = randomInt(SCALE);
+  let ticket = randomBig(SCALE);
   for (let i = 0; i < tiers.length; i++) {
     ticket -= weightAt(i, streak >= 9, doubled);
-    if (ticket < 0) {
+    if (ticket < 0n) {
       if (i < 6) return makeCard(i, randomInt(tiers[i].names.length));
       let depth = 1n;
       while (randomInt(2) === 1) depth++;
@@ -53,22 +71,23 @@ function drawCard(streak, luckValue) {
 }
 function nextStreak(streak, card) { return card.tier >= 3 ? 0 : Math.min(9, streak + 1); }
 
-/* 精确分数式：1 in N + 百分比。weight 为该档整档权重；传 card 则算具体卡/层。 */
+/* 精确分数式：1 in N + 百分比。weight 为该档整档权重（BigInt）；传 card 则算具体卡/层。 */
 function oddsParts(weight, card) {
   const tier = card ? card.tier : 0;
   const depth = card?.depth || 0n;
   const variants = card && tier < 6 ? BigInt(tiers[tier].names.length) : 1n;
-  const numerator = BigInt(Math.max(1, Math.round(weight * 100)));
+  const w = typeof weight === 'bigint' ? weight : BigInt(Math.max(1, Math.round(weight)));
+  const numerator = w * 100n;
   let phrase, pct;
   if (depth > 60n) {
-    phrase = `1 in (100,000,000 × 2^${depth}${variants > 1n ? ` × ${variants}` : ''})`;
-    const log10 = Math.LOG10E * Math.log(100 / SCALE) - Number(depth) * Math.log10(2) - Math.log10(Number(variants));
-    pct = `${Math.pow(10, log10).toExponential(3)}%`;
+    phrase = `1 in (${SCALE.toLocaleString('en-US')} × 2^${depth}${variants > 1n ? ` × ${variants}` : ''})`;
+    const log10 = Math.log10(Number(w) / Number(SCALE)) - Number(depth) * Math.log10(2) - Math.log10(Number(variants));
+    pct = `${Math.pow(10, log10 + 2).toExponential(3)}%`;
   } else {
-    const D = 100n * BigInt(SCALE) * variants * (1n << depth);
-    if (D % numerator === 0n) phrase = `1 in ${(D / numerator).toLocaleString('en-US')}`;
+    const D = 100n * SCALE * variants * (1n << depth);
+    if (numerator > 0n && D % numerator === 0n) phrase = `1 in ${(D / numerator).toLocaleString('en-US')}`;
     else {
-      const q = D / numerator;
+      const q = numerator > 0n ? D / numerator : D;
       phrase = q < 100n
         ? `约 1 in ${(Number(D) / Number(numerator)).toLocaleString('en-US', {maximumFractionDigits:2})}`
         : `约 1 in ${((D + numerator / 2n) / numerator).toLocaleString('en-US')}`;
@@ -80,13 +99,14 @@ function oddsParts(weight, card) {
 }
 
 /* ---------- 存档 ---------- */
-const SAVE = 'astral-vault/v2';
+const SAVE = 'astral-vault/v3';
+const CARD_ID = /^(?:[0-5]:[0-2]|[6-9]:[1-9]\d*)$/;
 function natural(v, d = 0) { return Number.isSafeInteger(v) && v >= 0 ? v : d; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) || '{}');
     const counts = Object.fromEntries(Object.entries(s.counts || {}).filter(([id, n]) =>
-      /^(?:[0-5]:[0-2]|6:[1-9]\d*)$/.test(id) && natural(n)));
+      CARD_ID.test(id) && natural(n)));
     return {
       counts, total:natural(s.total),
       streak:Math.min(9, natural(s.streak)),
@@ -94,12 +114,13 @@ function load() {
       luckBase:Number.isInteger(s.luckBase) && s.luckBase >= 1 && s.luckBase <= 50 ? s.luckBase : rollLuck(),
       luckReady:Boolean(s.luckReady),
       reduced:typeof s.reduced === 'boolean' ? s.reduced : matchMedia('(prefers-reduced-motion: reduce)').matches,
-      equipped:typeof s.equipped === 'string' && /^(?:[0-5]:[0-2]|6:[1-9]\d*)$/.test(s.equipped) ? s.equipped : null,
-      filter:Number.isInteger(s.filter) && s.filter >= -1 && s.filter <= 6 ? s.filter : -1
+      equipped:typeof s.equipped === 'string' && CARD_ID.test(s.equipped) ? s.equipped : null,
+      filter:Number.isInteger(s.filter) && s.filter >= -1 && s.filter <= 9 ? s.filter : -1,
+      lab:Boolean(s.lab)
     };
   } catch {
     return {counts:{}, total:0, streak:0, luckProgress:0, luckBase:rollLuck(), luckReady:false,
-      reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, equipped:null, filter:-1};
+      reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, equipped:null, filter:-1, lab:false};
   }
 }
 const state = load();
@@ -109,16 +130,17 @@ function save() {
 }
 function parseCard(id) {
   const [t, v] = id.split(':');
-  return makeCard(Number(t), Number(t) === 6 ? BigInt(v) : Number(v));
+  return makeCard(Number(t), Number(t) >= 6 ? BigInt(v) : Number(v));
 }
 
 /* ---------- DOM ---------- */
 const stage=$('stage'), sky=$('sky'), plateRank=$('plate-rank'), plateName=$('plate-name'),
   plateOdds=$('plate-odds'), cutscene=$('cutscene'), cutFog=$('cut-fog'), cutStar=$('cut-star'),
   cutSymbol=$('cut-symbol'), cutRank=$('cut-rank'), cutName=$('cut-name'), cutOdds=$('cut-odds'),
-  cutTrack=$('cut-track'), announce=$('announce'), announceText=$('announce-text'), beam=$('beam'),
+  cutMult=$('cut-mult'), cutTrack=$('cut-track'), announce=$('announce'), announceText=$('announce-text'), beam=$('beam'),
   credit=$('credit'), btnSkip=$('btn-skip'), btnRoll=$('btn-roll'), filters=$('filters'),
-  collection=$('collection'), presets=$('presets'), oddsTable=$('odds-table');
+  collection=$('collection'), presets=$('presets'), oddsTable=$('odds-table'),
+  lab=$('lab'), labToggle=$('lab-toggle');
 
 /* ---------- 渲染 ---------- */
 function setStagePhoto(tier) {
@@ -131,7 +153,7 @@ function equip(card) {
   const t = tiers[card.tier];
   stage.style.setProperty('--aura', t.color);
   AV.engine.setAura({tier:card.tier, variant:card.depth ? Number(card.depth % 13n) : Number(card.id.split(':')[1]),
-    glyph:t.glyph, color:t.color});
+    glyph:t.glyph, color:t.color, phase:card.tier >= 6 ? card.tier - 5 : 0});
   setStagePhoto(card.tier);
   plateRank.textContent = t.rank;
   plateName.textContent = card.title;
@@ -159,7 +181,7 @@ function renderOddsTable() {
     const dot = document.createElement('span'); dot.className = 'dot';
     const txt = document.createElement('div');
     const b = document.createElement('b'); b.textContent = `${t.name} · ${t.cn}`;
-    const sm = document.createElement('small'); sm.textContent = i === 6 ? `整档 ${o.phrase}` : o.phrase;
+    const sm = document.createElement('small'); sm.textContent = i >= 6 ? `整档 ${o.phrase}` : o.phrase;
     txt.append(b, sm);
     const pct = document.createElement('span'); pct.className = 'pct'; pct.textContent = o.pct;
     row.append(dot, txt, pct); return row;
@@ -196,11 +218,12 @@ function tile(card) {
 }
 function renderCollection() {
   const catalog = tiers.slice(0, 6).flatMap((t, i) => t.names.map((_, v) => makeCard(i, v)));
-  const depthCards = Object.keys(state.counts).filter(k => k.startsWith('6:'))
-    .map(k => makeCard(6, k.slice(2))).sort((a, b) => a.depth < b.depth ? -1 : a.depth > b.depth ? 1 : 0);
-  if (!depthCards.length) depthCards.push(makeCard(6, 1n));
-  const entries = [...catalog, ...depthCards].filter(c => state.filter === -1 || c.tier === state.filter);
-  $('archive-note').textContent = `已发现 ${Object.keys(state.counts).length} 种 · 常规 ${catalog.filter(c => state.counts[c.id]).length}/18 · 星渊 ${depthCards.length} 层`;
+  const deepCards = Object.keys(state.counts).filter(k => /^[6-9]:/.test(k))
+    .map(k => { const [t, v] = k.split(':'); return makeCard(Number(t), BigInt(v)); })
+    .sort((a, b) => a.tier - b.tier || (a.depth < b.depth ? -1 : a.depth > b.depth ? 1 : 0));
+  if (!deepCards.some(c => c.tier === 6)) deepCards.push(makeCard(6, 1n));
+  const entries = [...catalog, ...deepCards].filter(c => state.filter === -1 || c.tier === state.filter);
+  $('archive-note').textContent = `已发现 ${Object.keys(state.counts).length} 种 · 常规 ${catalog.filter(c => state.counts[c.id]).length}/18 · 深层 ${deepCards.length}`;
   collection.replaceChildren(...entries.map(tile));
 }
 function renderRecent(card, odds) {
@@ -234,9 +257,15 @@ function renderPresets() {
     const b = document.createElement('button'); b.type = 'button';
     b.textContent = `${t.name} · ${revealScores[i].name}`;
     b.style.setProperty('--tier', t.color);
-    b.addEventListener('click', () => preview(makeCard(i, i === 6 ? 1n : 0)));
+    b.addEventListener('click', () => preview(makeCard(i, i >= 6 ? 1n : 0)));
     return b;
   }));
+}
+/* 演出室默认隐藏：需通过彩蛋解锁。 */
+function applyLab() {
+  lab.hidden = !state.lab;
+  labToggle.textContent = state.lab ? '收起观测台' : '观测台';
+  labToggle.setAttribute('aria-pressed', String(state.lab));
 }
 function busy(v) {
   btnRoll.disabled = v; btnSkip.hidden = !v;
@@ -252,57 +281,112 @@ function applyReduced() {
 
 /* ---------- 演出 ---------- */
 let active = null, frame = 0;
-const chapterNames = ['临界静默', '引力聚焦', '星门碎裂', '穿越视界', '星河重生'];
-const chapterTimes = [0, 1.1, 3.4, 5.6, 8.4];
-function hiddenPhase(t) {
-  if (t >= 12) return 5;
-  let p = 0; for (let i = 0; i < chapterTimes.length; i++) if (t >= chapterTimes[i]) p = i;
+function hiddenPhase(t, tier) {
+  const times = tiers[tier].times, base = tiers[tier].seconds;
+  if (t >= base) return times.length;
+  let p = 0; for (let i = 0; i < times.length; i++) if (t >= times[i]) p = i;
   return p;
 }
-function layerAt(t) { return 2n + BigInt(Math.floor((t - 12) / 1.6)); }
-function duration(card) { return card.tier < 6 ? tiers[card.tier].seconds : 12 + Number(card.depth) * 1.6; }
+function layerAt(t, tier) { return 2n + BigInt(Math.floor((t - tiers[tier].seconds) / 1.6)); }
+function duration(card) { return card.tier < 6 ? tiers[card.tier].seconds : tiers[card.tier].seconds + Number(card.depth) * 1.6; }
 
+/* 升格反转：先伪装成低档，再一阶一阶「翻倍」亮出真实稀有度。 */
+function escLadder(tier) {
+  if (tier < 2 || state.reduced) return [];
+  const start = tier <= 4 ? 0 : tier - 3;
+  const list = []; for (let i = start; i < tier; i++) list.push(i);
+  return list;
+}
+function showEscalation(step, total) {
+  const {card, odds} = active, real = tiers[card.tier];
+  const shown = tiers[step];
+  const mult = 2 ** (total - step);
+  stage.style.setProperty('--aura', shown.color);
+  cutFog.style.background = `radial-gradient(circle at 50% 50%, ${shown.color} 0%, transparent 62%)`;
+  cutRank.textContent = `${shown.rank} · ${shown.cn}`;
+  cutName.textContent = `信号升格中…`;
+  cutOdds.textContent = '';
+  cutscene.dataset.escalating = '1';
+  cutMult.hidden = false; cutMult.textContent = `SIGNAL ×${mult.toLocaleString('en-US')}`;
+  cutMult.classList.remove('pop'); void cutMult.offsetWidth; cutMult.classList.add('pop');
+  cutSymbol.textContent = shown.glyph;
+  cutSymbol.classList.remove('flash'); void cutSymbol.offsetWidth; cutSymbol.classList.add('flash');
+  cutTrack.textContent = `信号不稳定 · 继续观测`;
+  AV.engine.setAura({tier:step, variant:step, glyph:shown.glyph, color:shown.color});
+  AV.engine.burst(); AV.audio.escalate(total - step - 1, card.tier);
+  $('live').textContent = `信号升至 ${shown.rank}，继续放大…`;
+}
 function startCutscene() {
   const {card, odds, demo} = active, t = tiers[card.tier];
+  const ladder = active.ladder = escLadder(card.tier);
+  active.escIndex = 0;
   stage.style.setProperty('--aura', t.color);
   stage.dataset.phase = 'cut'; AV.engine.setPhase('cut');
   cutscene.hidden = false; cutscene.dataset.cut = String(t.cut);
   cutscene.style.background = t.cut === 0 ? '#03040ac8' : '#03040a';
   cutFog.style.background = `radial-gradient(circle at 50% 50%, ${t.color} 0%, transparent 62%)`;
-  cutStar.style.display = t.cut >= 0 ? '' : 'none';
-  cutStar.style.fontSize = t.cut === 0 ? '58px' : '';
+  cutStar.style.display = ''; cutStar.style.fontSize = t.cut === 0 ? '58px' : '';
   cutSymbol.style.display = t.cut >= 1 ? '' : 'none';
-  cutSymbol.textContent = t.glyph;
-  cutSymbol.classList.remove('flash'); void cutSymbol.offsetWidth; cutSymbol.classList.add('flash');
   cutRank.textContent = `${t.rank} · ${t.cn}`;
   cutName.textContent = card.title;
   cutOdds.textContent = odds.phrase;
-  cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} · ${odds.pct} · 专属揭晓曲 ${t.score}`;
+  cutMult.hidden = true; delete cutscene.dataset.escalating;
+  cutscene.dataset.tier = String(card.tier);
+  cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} · ${odds.pct} · 主题曲 ${t.score}`;
   beam.hidden = t.cut < 2; announce.hidden = t.cut < 2;
-  if (t.cut >= 2) {
+  if (ladder.length) showEscalation(ladder[0], ladder.length);
+  else if (t.cut >= 2) {
     announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
     AV.engine.burst();
   }
-  if (card.tier < 6) AV.audio.reveal(card.tier, t.seconds);
-  else AV.audio.hiddenPhase(0, 0n);
+  if (card.tier < 6) AV.audio.reveal(card.tier, Math.max(t.seconds, AV.scoreSeconds?.[card.tier] || 30));
+  else AV.audio.hiddenPhase(0, 0n, card.tier);
+}
+/* 完成全部升格后，切回真实光环并正式揭晓。 */
+function settleReveal() {
+  const {card, odds, demo} = active, t = tiers[card.tier];
+  cutMult.hidden = true; delete cutscene.dataset.escalating;
+  stage.style.setProperty('--aura', t.color);
+  cutFog.style.background = `radial-gradient(circle at 50% 50%, ${t.color} 0%, transparent 62%)`;
+  cutRank.textContent = `${t.rank} · ${t.cn}`;
+  cutName.textContent = card.title;
+  cutOdds.textContent = odds.phrase;
+  cutSymbol.textContent = t.glyph;
+  cutSymbol.classList.remove('flash'); void cutSymbol.offsetWidth; cutSymbol.classList.add('flash');
+  cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} · ${odds.pct} · 主题曲 ${t.score}`;
+  AV.engine.setAura({tier:card.tier, variant:card.depth ? Number(card.depth % 13n) : Number(card.id.split(':')[1]),
+    glyph:t.glyph, color:t.color});
+  AV.engine.burst();
+  if (t.cut >= 2) announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
+  $('live').textContent = `信号锁定：${t.rank} · ${card.title}`;
 }
 function animate(now) {
   if (!active) return;
   if (now < active.started) { frame = requestAnimationFrame(animate); return; }
   const t = Math.max(0, (now - active.started) / 1000), card = active.card, tier = tiers[card.tier];
   if (!active.revealing) { active.revealing = true; startCutscene(); }
-  if (card.tier === 6 && !state.reduced) {
-    const ph = hiddenPhase(t), extra = t >= 12 ? layerAt(t) : 0n;
+  /* 升格反转：每 0.55 秒翻一阶，"以为普通，其实越来越稀有" */
+  if (active.ladder?.length && !active.settled) {
+    const want = Math.min(active.ladder.length, 1 + Math.floor(t / .55));
+    if (want !== active.escIndex) {
+      active.escIndex = want;
+      if (want < active.ladder.length) showEscalation(active.ladder[want], active.ladder.length);
+      else { active.settled = true; settleReveal(); }
+    }
+  }
+  if (card.tier >= 6 && !state.reduced) {
+    const ph = hiddenPhase(t, card.tier), extra = t >= tier.seconds ? layerAt(t, card.tier) : 0n;
     if (ph !== active.phase || extra !== active.extra) {
       active.phase = ph; active.extra = extra;
-      cutTrack.textContent = ph === 5
+      const deepest = ph >= tier.chapters.length;
+      cutTrack.textContent = deepest
         ? `深层回响 · ${extra} / ${card.depth} · 专属曲 ${tier.score}`
-        : `${chapterNames[ph]} · 专属曲 ${tier.score}`;
-      if (ph >= 4 && !active.cueStarted) {
-        active.cueStarted = true; AV.audio.reveal(6, 3.5); AV.engine.burst();
+        : `${tier.chapters[ph]} · 专属曲 ${tier.score}`;
+      if (ph >= tier.chapters.length - 1 && !active.cueStarted) {
+        active.cueStarted = true; AV.audio.reveal(card.tier, 3.5); AV.engine.burst();
       }
-      AV.audio.hiddenPhase(ph, extra);
-      if (ph === 5) AV.engine.burst();
+      AV.audio.hiddenPhase(ph, extra, card.tier);
+      if (deepest) AV.engine.burst();
     }
   }
   if ((state.reduced && t >= .28) || t >= duration(card)) { finish(); return; }
@@ -311,7 +395,7 @@ function animate(now) {
 function finish() {
   if (!active) return;
   cancelAnimationFrame(frame);
-  AV.audio.stopAll();
+  AV.audio.stopTransient();
   const {card, demo, odds} = active; active = null;
   cutscene.hidden = true; beam.hidden = true;
   stage.dataset.phase = 'reveal'; AV.engine.setPhase('reveal');
@@ -325,7 +409,7 @@ function finish() {
 function perform(card, demo, odds, delay) {
   if (active) return;
   active = {card, demo, odds, started:performance.now() + (delay || 0) * 1000,
-    revealing:false, phase:-1, extra:0n, cueStarted:false};
+    revealing:false, settled:false, escIndex:0, ladder:[], phase:-1, extra:0n, cueStarted:false};
   stage.dataset.phase = 'roll'; AV.engine.setPhase('roll');
   busy(true);
   plateRank.textContent = 'SIGNAL'; plateName.textContent = '正在解析光谱';
@@ -334,6 +418,7 @@ function perform(card, demo, odds, delay) {
 }
 function drawOnce() {
   if (active) return;
+  AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
   const luckValue = state.luckReady ? state.luckBase * 2 : 0;
   let card;
@@ -376,10 +461,27 @@ $('btn-motion').addEventListener('click', () => {
 $('track').addEventListener('change', e => AV.audio.setTrack(Number(e.target.value)));
 $('volume').addEventListener('input', e => AV.audio.setVolume(Number(e.target.value) / 100));
 $('btn-preview-hidden').addEventListener('click', () => {
-  const v = $('depth').value.trim();
+  const v = $('depth').value.trim(), tier = Number($('lab-tier').value);
   if (!/^[1-9]\d*$/.test(v)) { $('depth-error').textContent = '请输入大于 0 的整数'; return; }
   $('depth-error').textContent = '';
-  preview(makeCard(6, BigInt(v)));
+  preview(makeCard(tier, BigInt(v)));
+});
+/* 彩蛋序列：↑ ↑ ↓ ↓ ← → ← → B A。也可连点页脚标记 7 次。 */
+const KONAMI = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+let combo = 0, taps = 0, tapTimer = 0;
+function unlockLab() {
+  state.lab = !state.lab; save(); applyLab();
+  $('live').textContent = state.lab ? '观测台已解锁' : '观测台已隐藏';
+  if (state.lab) lab.scrollIntoView({block:'center', behavior:state.reduced ? 'instant' : 'smooth'});
+}
+addEventListener('keydown', e => {
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  combo = key === KONAMI[combo] ? combo + 1 : (key === KONAMI[0] ? 1 : 0);
+  if (combo === KONAMI.length) { combo = 0; unlockLab(); }
+});
+labToggle.addEventListener('click', () => {
+  if (++taps >= 7) { taps = 0; unlockLab(); }
+  clearTimeout(tapTimer); tapTimer = setTimeout(() => { taps = 0; }, 1600);
 });
 AV.audio.statusSink(text => {
   $('audio-status').textContent = text;
@@ -395,7 +497,12 @@ AV.engine.init($('gl'), $('fx'), stage);
 writeCredits($('credits'));
 setStagePhoto(-1);
 applyReduced();
-renderHUD(); renderOddsTable(); renderFilters(); renderPresets(); renderCollection();
+const tierSelect = $('lab-tier');
+for (let i = 6; i < tiers.length; i++) {
+  const o = document.createElement('option'); o.value = String(i); o.textContent = tiers[i].name;
+  tierSelect.append(o);
+}
+renderHUD(); renderOddsTable(); renderFilters(); renderPresets(); renderCollection(); applyLab();
 for (const [i, track] of music.entries()) {
   if (i > 1) break;
   const o = document.createElement('option'); o.value = String(i); o.textContent = track.title;

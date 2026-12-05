@@ -6,7 +6,10 @@ const photos = [
   ['heic0601a', '猎户座星云', 'NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team'],
   ['heic0707a', '船底座星云', 'NASA, ESA, N. Smith (University of California, Berkeley), and The Hubble Heritage Team (STScI/AURA)'],
   ['heic1509a', 'Westerlund 2 星团', 'NASA, ESA, the Hubble Heritage Team (STScI/AURA), A. Nota (ESA/STScI), and the Westerlund 2 Science Team'],
-  ['heic0615a', '触须星系', 'NASA, ESA, and the Hubble Heritage Team (STScI/AURA)-ESA/Hubble Collaboration. Acknowledgement: B. Whitmore (Space Telescope Science Institute) and James Long (ESA/Hubble).']
+  ['heic0615a', '触须星系', 'NASA, ESA, and the Hubble Heritage Team (STScI/AURA)-ESA/Hubble Collaboration. Acknowledgement: B. Whitmore (Space Telescope Science Institute) and James Long (ESA/Hubble).'],
+  ['heic1702a', '引力透镜类星体 HE0435-1223', 'ESA/Hubble, NASA, Suyu et al.'],
+  ['heic1506a', '星系团碰撞暗物质图', 'NASA, ESA, D. Harvey, R. Massey, the Hubble SM4 ERO Team, ST-ECF, ESO, D. Coe, J. Merten, HST Frontier Fields, H. Ebeling, J.-P. Kneib and J. Richard'],
+  ['heic1601a', 'Trumpler 14 星团', 'NASA, ESA, Jesús Maíz Apellániz (Centro de Astrobiología, CSIC-INTA, Spain)']
 ];
 const music = [
   {title:'Floating Cities', id:'USUAN1600018', file:'Floating-Cities.mp3', beat:.5, offset:0},

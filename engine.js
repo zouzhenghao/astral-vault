@@ -24,7 +24,8 @@ AV.engine = (function () {
       }
       vec3 col=u_color;
       if(tier>4.5) col=mix(vec3(.92,.42,.62),vec3(.45,.85,1.),.5+.5*sin(a*2.+t));
-      float core=.155+tier*.004, ring=0., rings=3.+tier;
+      float boost=1.+max(tier-5.,0.)*.22;
+      float core=(.155+tier*.004)*boost, ring=0., rings=3.+tier;
       for(int i=0;i<10;i++){
         float fi=float(i), active=step(fi,rings-1.);
         float rr=core*(1.35+fi*.20)+.004*sin(t*1.3+fi);
@@ -37,8 +38,10 @@ AV.engine = (function () {
       if(u_burst>=0. && u_burst<2.){ float wr=u_burst*.55; wave=exp(-70.*abs(r-wr))*(1.-u_burst/2.); }
       float horizon=0.;
       if(tier>4.5){ horizon=1.-smoothstep(.074,.084,r); ring+=exp(-120.*abs(r-.087))*.7; }
+      if(tier>8.5){ float spokes=pow(.5+.5*cos(a*24.-t*1.6),16.)*exp(-4.*r)*.5;
+        ray+=spokes; halo+=exp(-12.*r)*.25; }
       float light=dust+halo+ring*1.15+ray*.7+wave*.9;
-      light*=(u_phase>1.5?1.4:1.15);
+      light*=(u_phase>1.5?1.4:1.15)*boost;
       gl_FragColor=vec4(mix(col,vec3(.01,.01,.035),horizon),clamp(light+horizon*.92,0.,.96));
     }`;
 

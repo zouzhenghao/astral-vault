@@ -31,6 +31,18 @@ Local file: media/heic1509a.jpg
 Credit: NASA, ESA, and the Hubble Heritage Team (STScI/AURA)-ESA/Hubble Collaboration. Acknowledgement: B. Whitmore (Space Telescope Science Institute) and James Long (ESA/Hubble).
 Local file: media/heic0615a.jpg
 
+8. Lensed quasar HE0435-1223, https://esahubble.org/images/heic1702a/
+Credit: ESA/Hubble, NASA, Suyu et al.
+Local file: media/heic1702a.jpg
+
+9. Collage of six cluster collisions with dark matter maps, https://esahubble.org/images/heic1506a/
+Credit: NASA, ESA, D. Harvey (École Polytechnique Fédérale de Lausanne, Switzerland), R. Massey (Durham University, UK), the Hubble SM4 ERO Team, ST-ECF, ESO, D. Coe (STScI), J. Merten (Heidelberg/Bologna), HST Frontier Fields, Harald Ebeling (University of Hawaii at Manoa), Jean-Paul Kneib (LAM) and Johan Richard (Caltech, USA)
+Local file: media/heic1506a.jpg
+
+10. Star cluster Trumpler 14, https://esahubble.org/images/heic1601a/
+Credit: NASA, ESA, Jesús Maíz Apellániz (Centro de Astrobiología, CSIC-INTA, Spain)
+Local file: media/heic1601a.jpg
+
 ESA/Hubble reuse terms: https://esahubble.org/copyright/
 Creative Commons Attribution 4.0: https://creativecommons.org/licenses/by/4.0/
 
