@@ -78,9 +78,10 @@ function rollMutation() {
 }
 
 /* ---------- 概率池 ---------- */
-/* 三种修正叠加：概率保护、双倍率池、星潮。非普通档放大后由普通档吸收差额，总量恒为 SCALE；
-   非普通档合计上限为 90%，超出时按比例回缩，保证普通档始终存在。 */
-const RARE_CAP = SCALE * 90n / 100n;
+/* 三种修正叠加：概率保护、幸运率池、星潮。
+   倍率 K 作用在非普通档总占比 s 上：s' = s*K/(1+(K-1)*s)，全程整数运算。
+   旧版直接把非普通档乘 3 再硬截到 90%，导致星潮期间幸运加成被完全吞掉；
+   饱和叠加后普通档永远有余量，且每一层加成始终有效。 */
 function poolWeights(protect, doubled, tide) {
   const w = tiers.map(t => t.weight);
   /* 祝福「稀有共鸣」：史诗及以上权重按百分比放大 */
@@ -88,17 +89,18 @@ function poolWeights(protect, doubled, tide) {
     const k = BigInt(100 + 6 * BLESS.rare);
     for (let i = 3; i < w.length; i++) w[i] = w[i] * k / 100n;
   }
-  if (protect) { w[0] -= SHIFT; w[3] += SHIFT; }
-  const boost = (doubled ? 2n : 1n) * (tide ? TIDE_MULT : 1n);
-  let sum = 0n;
-  for (let i = 1; i < w.length; i++) { w[i] *= boost; sum += w[i]; }
-  if (sum > RARE_CAP) {
-    let scaled = 0n;
-    for (let i = 1; i < w.length; i++) { w[i] = w[i] * RARE_CAP / sum; scaled += w[i]; }
-    sum = scaled;
-  }
-  w[0] = SCALE - sum;
-  return w;
+  if (protect) w[3] += SHIFT; /* 概率保护：普通档让出 13 in 200 给史诗档 */
+  let n = 0n;
+  for (let i = 1; i < w.length; i++) n += w[i];
+  let K = 1n;
+  if (doubled) K *= 2n;
+  if (tide) K *= TIDE_MULT;
+  const np = SCALE * n * K / (SCALE + (K - 1n) * n);
+  const out = [SCALE - np];
+  let used = 0n;
+  for (let i = 1; i < w.length; i++) { const x = np * w[i] / n; out.push(x); used += x; }
+  out[1] += np - used; /* 整除余数补给占比最大的辉石，保证总量精确为 SCALE */
+  return out;
 }
 function effectiveNumDen(i, protect, luckValue, tide) {
   const a = poolWeights(protect, false, tide)[i], b = poolWeights(protect, true, tide)[i];
@@ -128,27 +130,23 @@ function drawCard(streak, luckValue, tide) {
 }
 function nextStreak(streak, card) { return card.tier >= 3 ? 0 : Math.min(9, streak + 1); }
 
-/* 精确整数分数：num/den 约分后输出「A in B」，全程不出现小数点。
-   传 card 时再乘上该卡名下的变体数、深层层数与变异倍数。 */
-function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
+/* 概率统一显示为整数「1 in N」：把真实概率四舍五入成最接近的整数分母，全程不出现小数点。
+   传 card 时再乘上该卡名下的变体数、深层层数与变异倍数。
+   分母超过 24 位时改用 10 的整数次幂，避免超长数字撑破界面；层数位移设上限，防止极端输入撑爆内存。 */
+const MAX_SHIFT = 4096n;
 function oddsParts(num, den, card) {
   const tier = card ? card.tier : 0;
   const depth = card?.depth || 0n;
+  const shift = depth > MAX_SHIFT ? MAX_SHIFT : depth;
   const variants = card && tier < 6 ? BigInt(tiers[tier].names.length) : 1n;
   const mutDen = card ? MUT_DEN[card.mut] : 1n;
-  let n = typeof num === 'bigint' ? num : BigInt(Math.max(1, Math.round(num)));
-  let d = (typeof den === 'bigint' ? den : BigInt(den)) * variants * (1n << depth) * mutDen;
-  const g = gcd(n, d) || 1n;
-  n /= g; d /= g;
-  const digits = d.toString().length;
-  /* 分母超过 24 位时改用 10 的整数次幂；分子很大时改用「约 1 in N」，两者都保持整数 */
-  const phrase = digits > 24
-    ? `约 1 in 10^${digits - 1}`
-    : n > 999n
-      ? `约 1 in ${((d + n / 2n) / n).toLocaleString('en-US')}`
-      : `${n.toLocaleString('en-US')} in ${d.toLocaleString('en-US')}`;
+  const n = (typeof num === 'bigint' ? num : BigInt(Math.max(1, Math.round(num)))) || 1n;
+  const d = (typeof den === 'bigint' ? den : BigInt(den)) * variants * (1n << shift) * mutDen;
+  const per = (d + n / 2n) / n;
+  const digits = per.toString().length;
+  const phrase = digits > 24 ? `1 in 10^${digits - 1}` : `1 in ${per.toLocaleString('en-US')}`;
   const share = Number(n) / Number(d);
-  return {phrase, line:phrase, share, n, d};
+  return {phrase, line:phrase, share, n, d, per};
 }
 function tierOdds(i, card, protect = false, luckValue = 0, tide = false) {
   if (protect || luckValue || tide) {
@@ -204,6 +202,9 @@ function load() {
 const state = load();
 function applyBlessings() { for (const b of BLESSINGS) BLESS[b.id] = state.bless[b.id] || 0; }
 applyBlessings();
+/* 祝福「幸运底座」会抬高运气下限：存档里的旧运气值必须跟着抬到下限之上 */
+function clampLuck() { state.luckBase = Math.max(state.luckBase, luckFloor()); }
+clampLuck();
 function save() {
   try { localStorage.setItem(SAVE, JSON.stringify(state)); }
   catch { $('live').textContent = '浏览器存储不可用，本次结果仅在当前页面保留'; }
@@ -258,9 +259,10 @@ function equip(card) {
   renderCollection();
 }
 function renderHUD() {
-  const luck = state.luckReady ? state.luckBase * 2 : 0;
-  $('hud-luck').textContent = luck ? `${luck} ×2` : `${state.luckBase}`;
-  $('hud-luck-note').textContent = luck ? `下一抽 ${luck}% 进入双倍率池` : '累计 10 抽后翻倍';
+  /* 运气值每抽都生效：它本身就是本抽进入幸运率池的百分比 */
+  const luck = state.luckReady ? state.luckBase * 2 : state.luckBase;
+  $('hud-luck').textContent = state.luckReady ? `${luck} ×2` : `${luck}`;
+  $('hud-luck-note').textContent = state.luckReady ? `下一抽 ${luck}% · 已翻倍` : `下一抽 ${luck}% 进入幸运率池`;
   const prog = state.luckReady ? 10 : state.luckProgress;
   $('hud-progress').textContent = `${prog} / 10`;
   $('bar-luck').style.width = `${prog * 10}%`;
@@ -275,7 +277,7 @@ function renderHUD() {
   $('stat-found').textContent = Object.keys(state.counts).length.toLocaleString('zh-CN');
 }
 function renderOddsTable() {
-  const protect = state.streak >= 9, luck = state.luckReady ? state.luckBase * 2 : 0, tide = state.tide > 0;
+  const protect = state.streak >= 9, luck = state.luckReady ? state.luckBase * 2 : state.luckBase, tide = state.tide > 0;
   oddsTable.replaceChildren(...tiers.map((t, i) => {
     const o = tierOdds(i, null, protect, luck, tide);
     const row = document.createElement('div'); row.className = 'odd-row';
@@ -344,8 +346,10 @@ function renderRecent(card, odds) {
   const t = tiers[card.tier];
   $('recent-note').textContent = `本次概率 · ${odds.phrase}`;
   const el = document.createElement('div');
-  el.className = 'tile'; el.style.setProperty('--tier', t.color);
+  el.className = 'tile';
+  /* 先写 cssText 再设自定义属性：cssText 会整体覆盖内联样式，顺序反了会丢掉 --tier */
   el.style.cssText = `display:flex;flex-direction:row;align-items:center;gap:14px;min-height:96px;max-width:460px`;
+  el.style.setProperty('--tier', t.color);
   const img = document.createElement('img'); img.src = photoFile(photos[card.tier]);
   img.alt = photos[card.tier][1]; img.style.cssText = 'width:88px;height:88px;flex:none'; el.append(img);
   const info = document.createElement('div'); info.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:0';
@@ -404,8 +408,12 @@ function renderAuto() {  const b = $('btn-auto');
 }
 
 /* ---------- 星尘、祝福、愿望单、记录 ---------- */
-function renderBless() {
+/* 热度每 1.5 秒回落一次：只改文字，避免重建祝福按钮导致点击丢失 */
+function updateDustNote() {
   $('dust-note').textContent = `星尘 ${state.dust.toLocaleString('en-US')} · 热度 ${Math.round(heatMult() * 100)}%`;
+}
+function renderBless() {
+  updateDustNote();
   $('bless').replaceChildren(...BLESSINGS.map(b => {
     const lv = state.bless[b.id] || 0, maxed = lv >= BLESS_MAX, cost = blessCost(b, lv);
     const card = document.createElement('div'); card.className = 'bless-card';
@@ -431,7 +439,7 @@ function buyBless(b) {
   const cost = blessCost(b, lv);
   if (state.dust < cost) { AV.audio.ui('deny'); toast('星尘不足'); return; }
   state.dust -= cost; state.bless[b.id] = lv + 1;
-  applyBlessings(); save();
+  applyBlessings(); clampLuck(); save();
   AV.audio.bless(); toast(`祝福升级 · ${b.name} Lv ${lv + 1}`);
   renderBless(); renderHUD(); renderOddsTable();
 }
@@ -526,26 +534,27 @@ function renderProgress() {
 }
 function checkAchievements() {
   const st = computeStats();
-  let got = null;
+  const got = [];
   for (const a of ACHIEVEMENTS) {
     if (state.ach[a.id] || !a.test(state, st)) continue;
-    state.ach[a.id] = true; got = a;
+    state.ach[a.id] = true; got.push(a.name);
   }
-  if (got) { save(); toast(`成就解锁 · ${got.name}`); AV.audio.mutation(2); }
+  if (got.length) { save(); toast(`成就解锁 · ${got.join('、')}`); AV.audio.mutation(2); }
   renderProgress();
 }
 
 /* ---------- 星潮 ---------- */
 function renderTide() {
   tideBar.hidden = state.tide <= 0;
-  if (state.tide > 0) tideText.textContent = `星潮 ×3 · 非普通档概率三倍 · 剩余 ${state.tide} 抽`;
+  if (state.tide > 0) tideText.textContent = `星潮 ×3 · 非普通档大幅放大 · 剩余 ${state.tide} 抽`;
   stage.dataset.tide = state.tide > 0 ? '1' : '0';
 }
 function startTide() {
   state.tide = 5; state.tides += 1;
   renderTide(); renderHUD(); renderOddsTable();
-  toast('星潮降临 · 非普通档概率三倍，持续 5 抽');
+  toast('星潮降临 · 非普通档大幅放大，持续 5 抽');
   AV.audio.tide(true);
+  save();
   checkAchievements();
 }
 function endTide() {
@@ -563,7 +572,8 @@ function hiddenPhase(t, tier) {
   return p;
 }
 function layerAt(t, tier) { return 2n + BigInt(Math.floor((t - tiers[tier].seconds) / 1.6)); }
-function duration(card) { return card.tier < 6 ? tiers[card.tier].seconds : tiers[card.tier].seconds + Number(card.depth) * 1.6; }
+/* 深层演出时长：层数封顶 999，防止被篡改的存档或极端输入算出天文时长 */
+function duration(card) { return card.tier < 6 ? tiers[card.tier].seconds : tiers[card.tier].seconds + Math.min(Number(card.depth), 999) * 1.6; }
 /* 自动观测速度：0 标准（完整演出）、1 快速（≤3.2 秒）、2 极速（约 0.34 秒） */
 function runTime(card, mode) {
   if (mode === 2) return .34;
@@ -670,10 +680,11 @@ function animate(now) {
   }
   const t = Math.max(0, (now - active.started) / 1000), card = active.card, tier = tiers[card.tier];
   if (!active.revealing) { active.revealing = true; AV.engine.setCharge(0); startCutscene(); }
-  /* 升格反转：每 0.55 秒翻一阶，"以为普通，其实越来越稀有" */
+  /* 升格反转：每阶停留 step 秒，"以为普通，其实越来越稀有"。
+     用 floor 而非 1+floor：保证第一阶（伪装档）也能完整显示 step 秒，否则只有一阶时会被瞬间跳过。 */
   if (active.ladder?.length && !active.settled) {
     const step = active.mode === 2 ? .12 : active.mode === 1 ? .24 : .55;
-    const want = Math.min(active.ladder.length, 1 + Math.floor(t / step));
+    const want = Math.min(active.ladder.length, Math.floor(t / step));
     if (want !== active.escIndex) {
       active.escIndex = want;
       if (want < active.ladder.length) showEscalation(active.ladder[want], active.ladder.length);
@@ -740,7 +751,8 @@ function drawOnce() {
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
   if (state.tide === 0 && randomInt(100) < tideChance()) startTide();
   const tide = state.tide > 0;
-  const luckValue = state.luckReady ? state.luckBase * 2 : 0;
+  /* 运气每抽都参与：运气值 = 本抽进入幸运率池的百分比；第 10 抽后该值翻倍 */
+  const luckValue = state.luckReady ? state.luckBase * 2 : state.luckBase;
   let card;
   try {
     card = drawCard(state.streak, luckValue, tide);
@@ -806,7 +818,7 @@ $('wish').addEventListener('change', e => {
 setInterval(() => {
   if (active || state.heat <= 0) return;
   state.heat = Math.max(0, state.heat - 4);
-  renderHUD(); renderBless();
+  renderHUD(); updateDustNote();
 }, 1500);
 /* 按钮悬停与点击的细微音效 */
 document.addEventListener('pointerover', e => {
@@ -831,7 +843,8 @@ $('track').addEventListener('change', e => AV.audio.setTrack(Number(e.target.val
 $('volume').addEventListener('input', e => AV.audio.setVolume(Number(e.target.value) / 100));
 $('btn-preview-hidden').addEventListener('click', () => {
   const v = $('depth').value.trim(), tier = Number($('lab-tier').value);
-  if (!/^[1-9]\d*$/.test(v)) { $('depth-error').textContent = '请输入大于 0 的整数'; return; }
+  /* 层数封顶 999：更大的输入会让「1 in 2^层数」的分母计算撑爆内存 */
+  if (!/^[1-9]\d{0,2}$/.test(v)) { $('depth-error').textContent = '请输入 1–999 的整数'; return; }
   $('depth-error').textContent = '';
   preview(makeCard(tier, BigInt(v), Number($('lab-mut').value)));
 });
@@ -852,6 +865,8 @@ function unlockLab() {
   if (state.lab) lab.scrollIntoView({block:'center', behavior:state.reduced ? 'instant' : 'smooth'});
 }
 addEventListener('keydown', e => {
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   combo = key === KONAMI[combo] ? combo + 1 : (key === KONAMI[0] ? 1 : 0);
   if (combo === KONAMI.length) { combo = 0; unlockLab(); }
@@ -870,6 +885,8 @@ AV.audio.statusSink(text => {
 });
 
 /* ---------- 启动 ---------- */
+/* 自动观测不会在刷新后自己重启：恢复为关，避免页面一打开就无人操作地连抽 */
+if (state.auto) { state.auto = false; save(); }
 AV.engine.init($('gl'), $('fx'), stage);
 writeCredits($('credits'));
 setStagePhoto(-1);
@@ -897,6 +914,11 @@ for (const [value, label] of [[-1, '未设置'], ...tiers.map((t, i) => [i, `${t
 }
 renderHUD(); renderOddsTable(); renderFilters(); renderPresets(); renderCollection(); applyLab();
 renderAuto(); renderTide(); renderProgress(); renderBless(); renderHistory();
+/* 最近发现也要从存档恢复，否则刷新后会显示「尚无记录」而统计里已有抽取 */
+if (state.history.length) {
+  const h = state.history[0];
+  renderRecent(parseCard(h.id), {phrase:h.odds, line:h.odds});
+}
 for (const i of bedTracks) {
   const o = document.createElement('option'); o.value = String(i); o.textContent = music[i].title;
   $('track').append(o);

@@ -13,6 +13,7 @@ AV.audio = (function () {
   const freq = new Uint8Array(64);
   const levelsOut = {bass:0, mid:0, high:0, rms:0};
   let on = true, started = false, trackIndex = bedTracks[0], volume = .6;
+  let tidePrev = -1, cueToken = 0;
   /* 档位 → [配乐序号, 起始秒]；4 档起各有专属高潮曲，越稀有越激烈 */
   const cuePlan = {4:[3,2], 5:[4,2], 6:[5,3], 7:[6,8], 8:[7,6], 9:[8,22]};
   const onStatus = [];
@@ -59,8 +60,10 @@ AV.audio = (function () {
     ids.reduce((chain,id)=>chain.then(()=>cueBuffer(id)),Promise.resolve());
   }
   function bpm(track){ return track.beat ? `${Math.round(60/track.beat)} BPM` : ''; }
-  function setTrack(i){
+  function setTrack(i, fromTide){
     trackIndex=i;
+    /* 星潮期间玩家手动换曲：退潮时不再强行还原成旧曲目 */
+    if(tidePrev>=0 && !fromTide) tidePrev=i;
     if(!bedEl)return;
     bedEl.src=mediaBase+music[i].file;
     bedEl.currentTime=0;
@@ -68,7 +71,7 @@ AV.audio = (function () {
   }
   function nextBed(dir=1){
     const pos=bedTracks.indexOf(trackIndex);
-    setTrack(bedTracks[(pos+dir+bedTracks.length)%bedTracks.length]);
+    setTrack(bedTracks[(pos+dir+bedTracks.length)%bedTracks.length], true);
   }
   function playBed(){
     if(!on||!bedEl)return;
@@ -204,7 +207,6 @@ AV.audio = (function () {
     if(mut>=5){ sfx('surge',.24,.3); tone(196,98,.3,1.6,.14,'triangle',true); }
   }
   /* 星潮：切换氛围曲目并叠加涌浪音 */
-  let tidePrev=-1;
   function tide(active){
     if(!on||!ctx)return;
     if(active){
@@ -239,8 +241,11 @@ AV.audio = (function () {
     const plan=cuePlan[Math.min(9,Math.max(4,tier))];
     if(!plan)return;
     const [id,offset]=plan;
+    /* 解码是异步的：期间若演出已被跳过 / 结束，token 变化即作废，
+       否则高潮曲会在下一抽开始后突然响起，并把背景乐永久压低 */
+    const token=cueToken;
     const buf=await cueBuffer(id);
-    if(!on)return;
+    if(!on||token!==cueToken)return;
     if(buf){
       stopCue();
       cueBufferSrc=ctx.createBufferSource();cueBufferSrc.buffer=buf;
@@ -248,17 +253,21 @@ AV.audio = (function () {
     }else{
       cueEl.src=mediaBase+music[id].file;
       try{cueEl.currentTime=offset;await cueEl.play();}catch{return;}
+      if(token!==cueToken){try{cueEl.pause();}catch{};return;}
     }
     bedBus.gain.setTargetAtTime(.1,ctx.currentTime,.08);
     status(`高潮 · ${music[id].title}`);
   }
   function stopCue(){
+    cueToken++;
     if(cueBufferSrc){try{cueBufferSrc.stop();cueBufferSrc.disconnect();}catch{};cueBufferSrc=null;}
     try{cueEl.pause();}catch{}
     if(bedBus&&ctx) bedBus.gain.setTargetAtTime(.55,ctx.currentTime,.12);
   }
   function hiddenPhase(phase,layer,tier=6){
     if(!on||!ctx)return;
+    /* 第 0 章「临界静默」必须真的安静：否则会掉进下面的「深层回响」分支，一开场就放全套音效 */
+    if(phase<=0)return;
     const gain=1+(tier-6)*.16;
     if(phase===1){sfx('engine',.2*gain);sfx('wind',.14*gain);tone(48,93,0,2,.2*gain,'triangle',true);tone(190,77,.17,1.7,.12*gain,'sine',true);return;}
     if(phase===2){sfx('rift',.28*gain);sfx('collapse',.2*gain,.1);sfx('slam',.16*gain,.2);tone(145,34,0,1.4,.24*gain,'triangle');[541,807,1223,1847].forEach((h,i)=>tone(h,h*.63,i*.07,.47,.06*gain,'triangle'));return;}
