@@ -912,7 +912,8 @@ function drawOnce() {
   /* 保留上一首主题曲到自然结束；新的高档曲目会在 cue() 里替换它 */
   AV.audio.stopTransient(true); AV.audio.stopScore();
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
-  if (state.tide === 0 && randomInt(100) < tideChance()) startTide();
+  let tideStart = false;
+  if (state.tide === 0 && randomInt(100) < tideChance()) { startTide(); tideStart = true; }
   const tide = state.tide > 0;
   /* 概率情绪铺垫：接近保护/回响阈值时混入极轻的上行 drone，纯程序化零体积 */
   AV.audio.mood(state.streak, state.echo, state.streak >= 7 && state.luckBase >= 25);
@@ -955,6 +956,7 @@ function drawOnce() {
       state.batchEpic = true;
     }
     state.batchLeft = Math.max(0, state.batchLeft - 1);
+    if (typeof AV.systems?.renderBatch === 'function') AV.systems.renderBatch();
   }
   const odds = tierOdds(card.tier, card, state.streak >= 9, luckValue, tide);
   const isNew = !state.counts[card.id];
@@ -989,14 +991,19 @@ function drawOnce() {
   if (scoreIdx >= 0 && !state.seenMusic.includes(scoreIdx)) state.seenMusic.push(scoreIdx);
   /* 星尘收益：档位 × 变异 × 首次发现 × 祝福 × 热度 × 愿望单 */
   const wishHit = state.wish >= 0 && card.tier >= state.wish;
+  const resonance = typeof AV.systems?.resonanceMult === 'function' ? AV.systems.resonanceMult() : 1;
   const dust = Math.round(DUST_BY_TIER[card.tier] * MUT_DUST[card.mut] * (isNew ? 3 : 1)
-    * dustMult() * heatMult() * (wishHit ? 2 : 1)) + echoGift;
+    * dustMult() * heatMult() * (wishHit ? 2 : 1) * resonance) + echoGift;
   state.dust += dust;
   const heatBefore = state.heat;
   state.heat = Math.min(100, state.heat + 6);
   pushHistory(card, odds, dust);
   save(); renderHUD(); renderOddsTable(); renderCollection(); renderAuto(); renderBless(); renderHistory();
   checkAchievements();
+  /* 每日委托与星图共鸣：只在自然抽取结算后通知扩展系统，试看 / 外挂注入不会计入 */
+  if (typeof AV.systems?.onRoll === 'function') {
+    AV.systems.onRoll({card, isNew, dust, echoGift, tideStart, wishHit, pityGift, batchGuarantee});
+  }
   AV.audio.preRoll(); AV.audio.dust(Math.min(9, card.tier));
   if (Math.floor(state.heat / 20) > Math.floor(heatBefore / 20)) AV.audio.combo(Math.floor(state.heat / 20) * 2);
   if (wishHit) { AV.audio.ui('wish'); toast(`愿望达成 · ${card.title} · 星尘 ×2`); }
@@ -1223,6 +1230,7 @@ AV.game = {
     if(active) return false;
     state.batchLeft = 10; state.batchEpic = false; save();
     toast('星轨十连已启动 · 10 抽内至少 1 次史诗以上');
+    if (typeof AV.systems?.renderBatch === 'function') AV.systems.renderBatch();
     AV.audio.bless(); return true;
   },
   /* 定向深潜：把下一抽的档位与层数按星尘预算抬升，返回是否成功 */

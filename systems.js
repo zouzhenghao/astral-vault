@@ -24,14 +24,171 @@ AV.systems = (function () {
         titles: Array.isArray(s.titles) ? s.titles.filter(x => typeof x === 'string') : [],
         mix: (s.mix && typeof s.mix === 'object') ? s.mix : null,
         epochSeen: typeof s.epochSeen === 'string' ? s.epochSeen : '',
-        lastReplay: (s.lastReplay && typeof s.lastReplay === 'object') ? s.lastReplay : null
+        lastReplay: (s.lastReplay && typeof s.lastReplay === 'object') ? s.lastReplay : null,
+        mission: (s.mission && typeof s.mission === 'object') ? s.mission : null,
+        resonanceSeen: Array.isArray(s.resonanceSeen) ? s.resonanceSeen.filter(x => typeof x === 'string').slice(0, 16) : []
       };
     } catch {
-      return {combo:0, spectrums:[], fusion:{}, journal:[], titles:[], mix:null, epochSeen:'', lastReplay:null};
+      return {combo:0, spectrums:[], fusion:{}, journal:[], titles:[], mix:null, epochSeen:'', lastReplay:null,
+        mission:null, resonanceSeen:[]};
     }
   }
   let X = load();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(X)); } catch {} }
+
+  /* ---------- 每日委托：按本地日期刷新，完成后领取星尘 / 星辉碎片 ---------- */
+  const MISSIONS = [
+    {id:'rolls',     name:'持续观测', desc:'今日完成 10 次自然抽取',   target:10, metric:'rolls',     reward:{dust:300},  glyph:'✧'},
+    {id:'discover',  name:'新光谱',   desc:'今日发现 3 种新光环',     target:3,  metric:'newCards',  reward:{shards:20}, glyph:'❖'},
+    {id:'tide',      name:'守候星潮', desc:'今日见证 1 次星潮降临',   target:1,  metric:'tides',     reward:{dust:600},  glyph:'≈'},
+    {id:'echo',      name:'微光守望', desc:'今日触发 1 次微光回响',   target:1,  metric:'echoes',    reward:{shards:30}, glyph:'✦'},
+    {id:'mutation',  name:'变异档案', desc:'今日观测 1 枚变异光环',   target:1,  metric:'mutations', reward:{dust:900},  glyph:'◈'},
+    {id:'epic',      name:'高档信号', desc:'今日见证 1 次史诗及以上', target:1,  metric:'epics',     reward:{shards:45}, glyph:'✵'}
+  ];
+  const METRICS = MISSIONS.map(m => m.metric);
+  function dayKey(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function missionState() {
+    const date = dayKey();
+    if (!X.mission || X.mission.date !== date) {
+      X.mission = {date, p:Object.fromEntries(METRICS.map(k => [k, 0])), claimed:{}};
+      save();
+      return X.mission;
+    }
+    const m = X.mission;
+    if (!m.p || typeof m.p !== 'object') m.p = {};
+    if (!m.claimed || typeof m.claimed !== 'object') m.claimed = {};
+    for (const k of METRICS) m.p[k] = clamp(Math.floor(num(m.p[k])), 0, 9999);
+    return m;
+  }
+  function missionText(def, m) {
+    const v = clamp(Math.floor(num(m.p[def.metric])), 0, def.target);
+    const reward = def.reward.dust ? `星尘 +${def.reward.dust}` : `星辉碎片 +${def.reward.shards}`;
+    return `${v} / ${def.target} · ${reward}`;
+  }
+  /* 由 game.js 在每次自然抽取结算后调用一次；试看与外挂注入不会进入这里 */
+  function onRoll(info = {}) {
+    const m = missionState();
+    const card = info.card || {};
+    const gains = {
+      rolls:1,
+      newCards:info.isNew ? 1 : 0,
+      tides:info.tideStart ? 1 : 0,
+      echoes:num(info.echoGift) > 0 ? 1 : 0,
+      mutations:num(card.mut) > 0 ? 1 : 0,
+      epics:num(card.tier) >= 3 ? 1 : 0
+    };
+    for (const k of METRICS) m.p[k] = Math.min(9999, Math.floor(num(m.p[k])) + gains[k]);
+    save();
+    renderMissions();
+    checkResonance();
+  }
+  function claimMission(id) {
+    const def = MISSIONS.find(x => x.id === id);
+    if (!def) return;
+    const m = missionState();
+    if (m.claimed[id]) { G().toast('今日委托已领取'); return; }
+    if (num(m.p[def.metric]) < def.target) { G().toast(`委托未完成 · ${missionText(def, m)}`); AV.audio.ui('deny'); return; }
+    m.claimed[id] = true;
+    const st = S();
+    if (def.reward.dust) st.dust += def.reward.dust;
+    if (def.reward.shards) st.shards += def.reward.shards;
+    save(); G().save(); G().renderHUD(); G().renderBless();
+    AV.audio.milestone();
+    G().toast(`委托完成 · ${def.name} · ${def.reward.dust ? `星尘 +${def.reward.dust}` : `星辉碎片 +${def.reward.shards}`}`);
+    renderMissions();
+  }
+  function renderMissions() {
+    const el = $('sys-missions'); if (!el) return;
+    const m = missionState();
+    const head = document.createElement('small'); head.className = 'sys-note';
+    const done = MISSIONS.filter(d => m.claimed[d.id]).length;
+    head.textContent = `本地日期 ${m.date} · 今日已领取 ${done}/${MISSIONS.length} · 每天 00:00 自动刷新`;
+    const list = document.createElement('div'); list.className = 'quest-list';
+    for (const def of MISSIONS) {
+      const v = clamp(Math.floor(num(m.p[def.metric])), 0, def.target);
+      const claimed = !!m.claimed[def.id], ready = v >= def.target;
+      const row = document.createElement('div'); row.className = 'quest-row' + (claimed ? ' done' : ready ? ' ready' : '');
+      const icon = document.createElement('span'); icon.className = 'quest-icon'; icon.textContent = def.glyph;
+      const main = document.createElement('div'); main.className = 'quest-main';
+      const name = document.createElement('b'); name.textContent = def.name;
+      const desc = document.createElement('small'); desc.textContent = def.desc;
+      const bar = document.createElement('div'); bar.className = 'quest-bar';
+      const fill = document.createElement('i'); fill.style.width = `${(v / def.target) * 100}%`; bar.append(fill);
+      main.append(name, desc, bar);
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'quest-claim';
+      btn.textContent = claimed ? '已领取' : ready ? '领取' : missionText(def, m);
+      btn.disabled = claimed || !ready;
+      btn.addEventListener('click', () => claimMission(def.id));
+      row.append(icon, main, btn); list.append(row);
+    }
+    el.replaceChildren(head, list);
+  }
+
+  /* ---------- 星图共鸣：收集组合解锁常驻星尘加成与舞台星环 ---------- */
+  const CONSTELLATIONS = [
+    {id:'genesis', name:'创世四重', glyph:'✧', color:'#ffd58a', desc:'集齐尘埃 / 辉石 / 极光 / 星云各 1 种',
+      test:() => [0,1,2,3].every(t => Object.keys(S().counts).some(id => id.startsWith(`${t}:`)))},
+    {id:'corona', name:'日冕双生', glyph:'☼', color:'#ffb85c', desc:'恒星档收集 3 种不同变体',
+      test:() => Object.keys(S().counts).filter(id => id.startsWith('4:')).length >= 3},
+    {id:'spectrum', name:'万象谱系', glyph:'◈', color:'#7fe9ff', desc:'任意档位集齐 5 种变异',
+      test:() => Array.from({length:10}, (_, i) => i).some(i => spectrumState(i).complete)},
+    {id:'depth', name:'深层回响', glyph:'◎', color:'#b79bff', desc:'抵达星渊 / 永夜 / 寂灭各至少 1 层',
+      test:() => [6,7,8].every(t => Object.keys(S().counts).some(id => id.startsWith(`${t}:`)))},
+    {id:'omega', name:'终焉加冕', glyph:'✶', color:'#fff0c9', desc:'见证终焉光环',
+      test:() => Object.keys(S().counts).some(id => id.startsWith('9:'))}
+  ];
+  function completedConstellations() { return CONSTELLATIONS.filter(c => c.test(S())); }
+  /* 每完成一组，星尘收益 +2%（最多 +10%）；不改概率池，作为收藏的长线回报 */
+  function resonanceMult() { return 1 + .02 * completedConstellations().length; }
+  let resFlareTimer = 0;
+  function renderResonance(flare = false) {
+    const el = $('resonance'); if (!el) return;
+    const done = completedConstellations();
+    el.hidden = done.length === 0;
+    if (!done.length) return;
+    const last = done[done.length - 1];
+    el.dataset.count = String(done.length);
+    el.style.setProperty('--res-color', last.color);
+    const b = el.querySelector('b'); if (b) b.textContent = last.glyph;
+    el.title = `星图共鸣 ${done.length}/5 · ${done.map(c => c.name).join(' / ')}`;
+    if (flare) {
+      clearTimeout(resFlareTimer);
+      el.classList.remove('flare'); void el.offsetWidth; el.classList.add('flare');
+      resFlareTimer = setTimeout(() => el.classList.remove('flare'), 1200);
+    }
+  }
+  function renderConstellations() {
+    const el = $('sys-constellations'); if (!el) return;
+    const done = completedConstellations(), ids = new Set(done.map(c => c.id));
+    const list = document.createElement('div'); list.className = 'con-grid';
+    for (const c of CONSTELLATIONS) {
+      const on = ids.has(c.id);
+      const row = document.createElement('div'); row.className = 'con-row' + (on ? ' done' : '');
+      row.style.setProperty('--rc', c.color);
+      const icon = document.createElement('span'); icon.className = 'con-glyph'; icon.textContent = c.glyph;
+      const body = document.createElement('div');
+      const name = document.createElement('b'); name.textContent = c.name;
+      const desc = document.createElement('small'); desc.textContent = c.desc;
+      body.append(name, desc); row.append(icon, body); list.append(row);
+    }
+    const note = document.createElement('small'); note.className = 'sys-note';
+    note.textContent = `已完成 ${done.length}/${CONSTELLATIONS.length} 组 · 每组让所有星尘收益 +2% · 舞台星环随组数增强`;
+    el.replaceChildren(list, note);
+  }
+  function checkResonance(silent = false) {
+    const done = completedConstellations();
+    let changed = false;
+    for (const c of done) {
+      if (!X.resonanceSeen.includes(c.id)) {
+        X.resonanceSeen.push(c.id); changed = true;
+        if (!silent) { G().toast(`星图共鸣 · ${c.name} · 星尘收益 +2%`); AV.audio.milestone(); }
+      }
+    }
+    if (changed) save();
+    renderConstellations(); renderResonance(!silent && changed);
+  }
 
   /* ---------- 纪元：本地「赛季」，按月份确定性轮换 ---------- */
   const EPOCHS = [
@@ -433,6 +590,8 @@ AV.systems = (function () {
     const host = document.getElementById('systems');
     if (!host) return;
     const panels = [
+      section('每日委托', '每天刷新，做完就领', 'sys-missions'),
+      section('星图共鸣', '收藏组合的长线回报', 'sys-constellations'),
       section('观测模式', '选择你想要的抽取节奏', 'sys-modes'),
       section('定向深潜', '用星尘买确定性', 'sys-dive'),
       section('变异谱系', '同档集齐五种变异', 'sys-spectrum'),
@@ -452,7 +611,7 @@ AV.systems = (function () {
     brw.append(bbtn);
     const bnote = document.createElement('small'); bnote.className = 'sys-note';
     bnote.textContent = '10 抽内至少 1 次史诗以上；只在批次层兜底，不改任何概率。';
-    void binfo;
+    brw.append(binfo);
     const cm = document.createElement('div'); cm.className = 'sys-label'; cm.textContent = '演出速览';
     const cmb = document.createElement('div'); cmb.id = 'sys-cutmode';
     const rlab = document.createElement('div'); rlab.className = 'sys-label'; rlab.textContent = '种子回放';
@@ -486,15 +645,16 @@ AV.systems = (function () {
     const tb = document.createElement('div'); tb.id = 'sys-titles';
     ex.append(el, eb, tl, tb);
 
-    renderSpectrums(); renderFusion(); renderLadder(); renderDive();
+    renderMissions(); renderSpectrums(); renderFusion(); renderLadder(); renderDive();
     renderCutMode(); renderMix(); renderMusicCodex(); renderRecords();
     renderDaily(); renderJournal(); renderGallery(); renderTitles();
+    renderConstellations(); renderResonance();
   }
 
   /* ---------- 初始化：DOM 挂载 + 事件 ---------- */
   function init() {
     build();
-    checkEpoch(); checkTitles(); captureReplay();
+    checkEpoch(); checkTitles(); captureReplay(); checkResonance(true);
     /* ROLL 按下节拍检测：捕获阶段，先于游戏自身处理 */
     const roll = $('btn-roll');
     if (roll) roll.addEventListener('pointerdown', onBeatPress, {capture:true});
@@ -509,16 +669,19 @@ AV.systems = (function () {
     /* 每抽结束后刷新扩展面板（用轻量轮询 active 释放） */
     let wasActive = false;
     setInterval(() => {
+      if (dayKey() !== X.mission?.date) { missionState(); renderMissions(); }
       const a = !!(AV.game && AV.game.active);
       if (wasActive && !a) {
         captureReplay(); checkTitles();
         renderLadder(); renderRecords(); renderDaily(); renderJournal();
         renderSpectrums(); renderGallery(); renderTitles(); renderBatch();
+        renderMissions();
       }
       wasActive = a;
     }, 600);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
-  return {init, renderAll:build, shareCard, replay, get data(){return X;}};
+  return {init, renderAll:build, shareCard, replay, onRoll, resonanceMult, renderBatch,
+    get data(){return X;}};
 })();
