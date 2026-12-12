@@ -192,13 +192,41 @@ function load() {
       bless:Object.fromEntries(BLESSINGS.map(b => [b.id, Math.min(BLESS_MAX, natural(s.bless?.[b.id]))])),
       history:Array.isArray(s.history)
         ? s.history.filter(h => h && CARD_ID.test(h.id) && typeof h.odds === 'string').slice(0, 40)
-        : []
+        : [],
+      /* 扩展系统状态：全部做防御性读取，旧存档缺字段时回落默认值 */
+      depthBoost:natural(s.depthBoost, 0),
+      shards:natural(s.shards),
+      refine:Object.fromEntries(Object.entries(s.refine||{}).filter(([id,n])=>CARD_ID.test(id)&&n>=0&&n<=5).map(([id,n])=>[id,Math.floor(n)])),
+      cutMode:Number.isInteger(s.cutMode)&&s.cutMode>=0&&s.cutMode<=2?s.cutMode:0,
+      seenMusic:Array.isArray(s.seenMusic)?s.seenMusic.filter(x=>Number.isInteger(x)&&x>=0&&x<music.length):[],
+      heardTitles:Array.isArray(s.heardTitles)?s.heardTitles.filter(x=>typeof x==='string').slice(0,60):[],
+      dailyDate:typeof s.dailyDate==='string'?s.dailyDate:'',
+      dailyCount:natural(s.dailyCount),
+      dailyBest:typeof s.dailyBest==='string'&&CARD_ID.test(s.dailyBest)?s.dailyBest:'',
+      records:(s.records&&typeof s.records==='object')?{
+        firstMythic:natural(s.records.firstMythic),
+        deepest:Math.min(999,natural(s.records.deepest)),
+        bestStreak:Math.min(9,natural(s.records.bestStreak)),
+        fastestOmega:natural(s.records.fastestOmega),
+        echoMax:[0,3,6,9].includes(natural(s.records.echoMax))?natural(s.records.echoMax):0
+      }:{firstMythic:0,deepest:0,bestStreak:0,fastestOmega:0,echoMax:0},
+      mixPrefs:(s.mixPrefs&&typeof s.mixPrefs==='object')?{
+        bed:typeof s.mixPrefs.bed==='number'?Math.max(0,Math.min(1,s.mixPrefs.bed)):.55,
+        intensity:typeof s.mixPrefs.intensity==='number'?Math.max(.3,Math.min(1.5,s.mixPrefs.intensity)):1,
+        density:typeof s.mixPrefs.density==='number'?Math.max(.3,Math.min(1.5,s.mixPrefs.density)):1
+      }:{bed:.55,intensity:1,density:1},
+      seedOffset:natural(s.seedOffset),
+      batchLeft:Math.min(10, natural(s.batchLeft)),
+      batchEpic:Boolean(s.batchEpic)
     };
   } catch {
     return {counts:{}, ach:{}, total:0, streak:0, echo:0, luckProgress:0, luckBase:rollLuck(), luckReady:false,
       reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, equipped:null, filter:-1, lab:false, cheat:false,
       auto:false, autoTarget:2, autoSpeed:0, autoRolls:0, tide:0, tides:0,
-      dust:0, pity:false, heat:0, milestone:0, wish:-1, bless:{luck:0, tide:0, rare:0, dust:0}, history:[]};
+      dust:0, pity:false, heat:0, milestone:0, wish:-1, bless:{luck:0, tide:0, rare:0, dust:0}, history:[],
+      depthBoost:0, shards:0, refine:{}, cutMode:0, seenMusic:[], heardTitles:[], dailyDate:'', dailyCount:0, dailyBest:'',
+      records:{firstMythic:0,deepest:0,bestStreak:0,fastestOmega:0,echoMax:0},
+      mixPrefs:{bed:.55,intensity:1,density:1}, seedOffset:0, batchLeft:0, batchEpic:false};
   }
 }
 const state = load();
@@ -602,6 +630,8 @@ function scoreTime(tier, mode) {
   if (mode === 1) return 3;
   return AV.scoreSeconds?.[tier] || 30;
 }
+/* 档位对应的主题曲在 music[] 中的序号（音乐图鉴用）；下层档没有专属曲返回 -1 */
+function tierMusicIndex(tier) { return tier >= 5 ? 4 + tier : -1; }
 function showMut(mut) {
   const m = MUTATIONS[mut];
   cutMut.hidden = !mut;
@@ -757,6 +787,9 @@ function settleReveal() {
   cutTrack.textContent = `${demo ? '基础概率' : '本次概率'} ${odds.phrase} · 主题曲 ${t.score}`;
   AV.engine.setAura(auraOf(card));
   AV.engine.burst(card.tier); impact(card.tier);
+  /* 光环听觉身份 + 变异音色：闭眼也能判断稀有度与变异 */
+  AV.audio.auraIdentity(card.tier);
+  if (card.mut) AV.audio.mutationSting(card.mut);
   if (t.cut >= 2) announceText.textContent = `[ 观测者 ] 发现了 [ ${card.title} ] · CHANCE OF ${odds.phrase}`;
   $('live').textContent = `信号锁定：${t.rank} · ${card.title}`;
   /* 仪式档：主题曲由仪式白光瞬间接手；非仪式档升格走完即放 */
@@ -805,6 +838,8 @@ function animate(now) {
         : `${tier.chapters[ph]} · ${card.tier >= 5 ? `专属曲 ${tier.score}` : '主题曲 ' + tier.score}`;
       if (ph >= tier.chapters.length - 1 && !active.cueStarted) { active.cueStarted = true; AV.engine.burst(card.tier); }
       AV.audio.hiddenPhase(ph, extra, card.tier);
+      /* 阶段听觉签名：与 u_chapter 视觉签名同索引，听得出推进到第几阶段 */
+      AV.audio.chapterSign(deepest ? 7 : ph, card.tier);
       if (deepest) AV.engine.burst(card.tier);
     }
   }
@@ -879,6 +914,12 @@ function drawOnce() {
   if (!AV.audio.started && AV.audio.on) AV.audio.enable();
   if (state.tide === 0 && randomInt(100) < tideChance()) startTide();
   const tide = state.tide > 0;
+  /* 概率情绪铺垫：接近保护/回响阈值时混入极轻的上行 drone，纯程序化零体积 */
+  AV.audio.mood(state.streak, state.echo, state.streak >= 7 && state.luckBase >= 25);
+  /* 每日星象：本地日期种子，全服当天序列一致，记录第几抽出高档供比拼 */
+  const today = new Date().toISOString().slice(0, 10);
+  if (state.dailyDate !== today) { state.dailyDate = today; state.dailyCount = 0; state.dailyBest = ''; }
+  state.dailyCount += 1;
   /* 运气每抽都参与：运气值 = 本抽进入幸运率池的百分比；第 10 抽后该值翻倍 */
   const luckValue = state.luckReady ? state.luckBase * 2 : state.luckBase;
   let card;
@@ -889,6 +930,14 @@ function drawOnce() {
     plateOdds.textContent = '此浏览器无法读取随机数，请使用现代浏览器';
     return;
   }
+  /* 定向深潜：消耗星尘把本抽抬到指定档位/层。它是「付费买确定性」的本地版本，
+     只在玩家主动消费后生效一次，用完即清；不改概率池，公平透明。 */
+  if (state.depthBoost > 0) {
+    const bt = Math.min(9, Math.max(0, state.depthBoost));
+    card = bt >= 6 ? makeCard(bt, BigInt(Math.max(1, state.seedOffset || 1)), rollMutation()) : makeCard(bt, randomInt(tiers[bt].names.length), rollMutation());
+    state.depthBoost = 0; state.seedOffset = 0;
+    toast(`深潜命中 · ${tiers[bt].name}`);
+  }
   /* 新手里程碑保底：本机第 100 抽必送一枚神话·无光眼（Rynos Theme），震撼开局。
      只在新设备的自然抽取里触发一次；外挂注入与试看不计入，不影响概率池公平。 */
   let pityGift = false;
@@ -896,8 +945,21 @@ function drawOnce() {
     card = makeCard(5, 0, 0);            /* 神话 · 无光眼 */
     state.pity = true; pityGift = true;
   }
+  /* 星轨十连：批次内至少 1 次史诗以上。只在批次层记账，第 10 抽兜底，不改概率池。 */
+  let batchGuarantee = false;
+  if (state.batchLeft > 0) {
+    if (card.tier >= 3) state.batchEpic = true;
+    if (state.batchLeft === 1 && !state.batchEpic) {
+      card = makeCard(3, randomInt(tiers[3].names.length), rollMutation());
+      batchGuarantee = true;
+      state.batchEpic = true;
+    }
+    state.batchLeft = Math.max(0, state.batchLeft - 1);
+  }
   const odds = tierOdds(card.tier, card, state.streak >= 9, luckValue, tide);
   const isNew = !state.counts[card.id];
+  /* 碎片熔铸：重复的光环熔为星辉碎片，给「重复」一个归宿；变异卡产出更高。 */
+  if (!isNew && card.mut > 0) state.shards += 8 + card.tier * 3 + card.mut * 2;
   state.counts[card.id] = (state.counts[card.id] || 0) + 1;
   state.total += 1;
   if (state.auto) state.autoRolls += 1;
@@ -915,6 +977,16 @@ function drawOnce() {
   state.streak = nextStreak(state.streak, card);
   state.luckProgress = (state.luckProgress + 1) % 10;
   state.luckReady = state.luckProgress === 0;
+  /* 纪录板：纯只读统计，供长线自我对标 */
+  const rec = state.records;
+  if (card.tier >= 5 && !rec.firstMythic) rec.firstMythic = state.total;
+  if (card.depth > BigInt(rec.deepest)) rec.deepest = Math.min(999, Number(card.depth));
+  rec.bestStreak = Math.max(rec.bestStreak, state.streak);
+  rec.echoMax = Math.max(rec.echoMax, state.echo);
+  if (state.dailyCount && card.tier >= 5 && !state.dailyBest) state.dailyBest = card.id;
+  /* 音乐图鉴：首次听到该档主题曲即记录 */
+  const scoreIdx = tierMusicIndex(card.tier);
+  if (scoreIdx >= 0 && !state.seenMusic.includes(scoreIdx)) state.seenMusic.push(scoreIdx);
   /* 星尘收益：档位 × 变异 × 首次发现 × 祝福 × 热度 × 愿望单 */
   const wishHit = state.wish >= 0 && card.tier >= state.wish;
   const dust = Math.round(DUST_BY_TIER[card.tier] * MUT_DUST[card.mut] * (isNew ? 3 : 1)
@@ -930,13 +1002,19 @@ function drawOnce() {
   if (wishHit) { AV.audio.ui('wish'); toast(`愿望达成 · ${card.title} · 星尘 ×2`); }
   if (echoGift) setTimeout(() => { toast(`微光回响 · 连续 ${state.echo} 次观测 · 星尘 +${echoGift}`); AV.audio.milestone(); }, 500);
   if (pityGift) setTimeout(() => { toast('幸运回馈 · 第 100 抽 · 神话 · 无光眼'); AV.audio.milestone(); }, 650);
+  if (batchGuarantee) setTimeout(() => { toast('星轨保底 · 批次末抽 · 史诗以上'); AV.audio.milestone(); }, 720);
   while (state.milestone < MILESTONES.length && state.total >= MILESTONES[state.milestone][0]) {
     const [n, reward] = MILESTONES[state.milestone];
     state.dust += reward; state.milestone += 1;
     setTimeout(() => { AV.audio.milestone(); toast(`里程碑 · 累计 ${n} 抽 · 奖励 ${reward.toLocaleString('en-US')} 星尘`); renderBless(); renderHUD(); }, 900);
   }
-  /* 保底这一抽强制完整演出：哪怕开着自动极速也放慢，让神话主题曲完整砸下来 */
-  const mode = pityGift ? 0 : (state.auto ? state.autoSpeed : 0);
+  /* 保底这一抽强制完整演出：哪怕开着自动极速也放慢，让神话主题曲完整砸下来
+     演出速览三档：0 完整 / 1 精简(跳过章节只留白光+揭晓) / 2 静默(只出结果，高档仍强制完整) */
+  let mode = pityGift ? 0 : (state.auto ? state.autoSpeed : 0);
+  if (state.cutMode > 0 && !pityGift && state.auto === false && card.tier < 6) {
+    /* 精简=快速档，静默=极速档；神话及以上强制完整，保护仪式感底线 */
+    mode = state.cutMode === 1 ? 1 : 2;
+  }
   const delay = (state.reduced || mode === 2) ? 0 : AV.audio.beatDelay();
   AV.audio.riser(delay);
   perform(card, false, odds, delay, mode);
@@ -1133,4 +1211,28 @@ AV.audio.enable();
 $('btn-sound').textContent = AV.audio.started ? '声音：开' : '开启声音';
 if (state.equipped) equip(parseCard(state.equipped));
 else AV.engine.setAura({tier:1, variant:0, mut:0, glyph:'✦', color:'#b79bff'});
+
+/* ---------- 对外接口：供 systems.js 扩展系统安全调用（只读状态 + 受控动作） ---------- */
+AV.game = {
+  state, tiers, MUTATIONS, music, DUST_BY_TIER,
+  save, toast, renderHUD, renderCollection, renderBless,
+  makeCard, parseCard, tierOdds, drawOnce, preview, equip, perform,
+  get active(){return active;},
+  /* 星轨十连：启动 10 抽保底批次（批次内至少 1 次史诗以上） */
+  startBatch(){
+    if(active) return false;
+    state.batchLeft = 10; state.batchEpic = false; save();
+    toast('星轨十连已启动 · 10 抽内至少 1 次史诗以上');
+    AV.audio.bless(); return true;
+  },
+  /* 定向深潜：把下一抽的档位与层数按星尘预算抬升，返回是否成功 */
+  applyDepthBoost(tier, depth){
+    if(active) return false;
+    const cost = 40 + tier*tier*30 + Number(depth)*25;
+    if(state.dust < cost) { toast(`星尘不足 · 需要 ${cost.toLocaleString('en-US')}`); AV.audio.ui('deny'); return false; }
+    state.dust -= cost; state.depthBoost = tier; state.seedOffset = Number(depth); save(); renderHUD(); renderBless();
+    toast(`定向深潜已就绪 · ${tiers[tier].name} 第 ${depth} 层 · 消耗 ${cost.toLocaleString('en-US')} 星尘`);
+    AV.audio.bless(); return true;
+  }
+};
 })();

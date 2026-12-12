@@ -393,10 +393,12 @@ AV.audio = (function () {
         cueBufferSrc=null;
         if(bedBus&&ctx) bedBus.gain.setTargetAtTime(.55,ctx.currentTime,.25);
         if(fxBus&&ctx) fxBus.gain.setTargetAtTime(.85,ctx.currentTime,.25);
+        duckForCue(false);
         status('主题曲播放完毕');
       };
       /* 音乐进来时把音效让到背景，高潮段永远是最响的那一层 */
       if(fxBus&&ctx) fxBus.gain.setTargetAtTime(.45,ctx.currentTime,.15);
+      duckForCue(true);
       cueBufferSrc.connect(cueBus);cueBufferSrc.start(0,Math.min(offset,Math.max(0,buf.duration-6)));
     }else{
       /* MediaElement 回退：不无限 await play()（无头/受限环境会 hang），
@@ -492,6 +494,134 @@ AV.audio = (function () {
     if(master){ master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(.55*volume,t,.12); }
     if(bedOut){ bedOut.gain.cancelScheduledValues(t); bedOut.gain.setTargetAtTime(.55*volume,t,.25); }
   }
+  /* ================= 融合框架：三层总线 + 音乐指挥 =================
+     真实预录=峰值轨(cueBus)，程序化=交互轨(fxBus/scoreBus)，AI/氛围=氛围轨(bedOut)。
+     指挥按游戏状态在拍点调度三层增益，杜绝三者同时满音量的糊感。 */
+  const LAYERS = {
+    peak:{bus:()=>cueBus, base:.7, duck:.7},   /* 真实高潮段进场时其余层让位 */
+    inter:{bus:()=>fxBus, base:.85, duck:.45},
+    score:{bus:()=>scoreBus, base:.68, duck:.4},
+    bed:{bus:()=>bedOut, base:.55, duck:.24}
+  };
+  let mixPrefs = {bed:.55, intensity:1, density:1};   /* 玩家自定义混音，0–1 */
+  const CH_SIG = [
+    {hz:55, type:'sine', dur:.8},                 /* 0 静默：纯 sub */
+    {hz:110, type:'triangle', sweep:220, dur:.5}, /* 1 聚焦：滤波上扫 */
+    {hz:330, type:'square', dur:.28, noise:1},    /* 2 碎裂：金属噪声 */
+    {hz:82, type:'sine', sweep:41, dur:1.1},      /* 3 视界：反相下潜 */
+    {hz:262, arp:[0,4,7,12], dur:.7},             /* 4 重生：大调琶音 */
+    {hz:196, type:'sine', dur:1.3, pad:1},        /* 5 永夜：冷色踏板 */
+    {hz:440, type:'sine', delay:.18, dur:.5},     /* 6 回声：延迟残影 */
+    {hz:523, arp:[0,7,12,19,24], dur:1.6, gold:1} /* 7 终焉：金色和弦 */
+  ];
+  /* 阶段听觉签名：与 engine.js 的 u_chapter 同索引，让玩家听得出推进到第几阶段 */
+  function chapterSign(ch, tier=6){
+    if(!on||!ctx||ch<0||ch>7)return;
+    const s=CH_SIG[Math.min(7,Math.max(0,ch))];
+    if(!s)return;
+    const g=mixPrefs.intensity*(.03+Math.min(tier,9)*.006);
+    if(s.arp){
+      s.arp.forEach((n,i)=>tone(s.hz*2**(n/12),s.hz*2**(n/12),i*.06,s.dur,g,'sine',true));
+    }else if(s.sweep){
+      tone(s.hz,s.sweep,0,s.dur,g,s.type,true);
+    }else{
+      tone(s.hz,s.hz*(s.delay?1:1),s.delay||0,s.dur,g,s.type||'sine',true);
+    }
+    if(s.noise) noise(.35,g*.7,0,5200,1.2);
+    if(s.pad) tone(s.hz/2,s.hz/2,0,s.dur*1.4,g*.6,'sine',true);
+    if(s.gold){ [0,7,12].forEach(n=>tone(523*2**(n/12),523*2**(n/12),.12+n*.006,2,.03,'triangle',true)); }
+  }
+  /* 分层 ducking：music conductor 的统一出口 */
+  function duckLayer(layer, factor){
+    if(!ctx||!LAYERS[layer])return;
+    const bus=LAYERS[layer].bus(); if(!bus)return;
+    const base=LAYERS[layer].base*mixPrefs.bed*(layer==='bed'?1:mixPrefs.intensity);
+    bus.gain.setTargetAtTime(base*factor,ctx.currentTime,.06);
+  }
+  function duckForCue(active){
+    duckLayer('bed', active?LAYERS.bed.duck:1);
+    duckLayer('inter', active?LAYERS.inter.duck:1);
+    duckLayer('score', active?LAYERS.score.duck:1);
+  }
+  /* 概率情绪铺垫：接近保护/回响阈值时混入极轻的上行 drone，纯程序化零体积 */
+  let moodDrone=null;
+  function mood(streak, echo, nearTide){
+    if(!on||!ctx)return;
+    stopMood();
+    const lvl=(streak>=7?.045:0)+(echo>=6?.03:0)+(nearTide?.03:0);
+    if(lvl<=0)return;
+    const osc=ctx.createOscillator(),amp=ctx.createGain();
+    osc.type='sine'; osc.frequency.value=55+streak*4;
+    amp.gain.value=.0001; amp.gain.setTargetAtTime(lvl,ctx.currentTime,.8);
+    osc.connect(amp);amp.connect(fxBus);osc.start();
+    moodDrone={osc,amp};
+  }
+  function stopMood(){
+    if(!moodDrone||!ctx)return;
+    const {osc,amp}=moodDrone; moodDrone=null;
+    try{amp.gain.setTargetAtTime(.0001,ctx.currentTime,.2);osc.stop(ctx.currentTime+.6);}catch{}
+  }
+  /* AI 预生成 sting：离线合成、静态嵌入的定制素材，命中变异时叠加一层真实质感 */
+  const aiStings=['', 'ai/sting-prism.mp3', 'ai/sting-void.mp3', 'ai/sting-twin.mp3', 'ai/sting-iris.mp3', 'ai/sting-divine.mp3'];
+  const aiStingBuf=new Map();
+  function playAiSting(mut){
+    if(!on||!ctx||!aiStings[mut]||location.protocol==='file:')return;
+    const url=mediaBase+aiStings[mut];
+    if(aiStingBuf.has(mut)){
+      const buf=aiStingBuf.get(mut); if(!buf)return;
+      const src=ctx.createBufferSource();src.buffer=buf;
+      const amp=ctx.createGain();amp.gain.value=.16*mixPrefs.intensity;
+      src.connect(amp);amp.connect(fxBus);src.start();return;
+    }
+    aiStingBuf.set(mut,null);
+    withTimeout(fetch(url).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null),6000)
+      .then(b=>b?ctx.decodeAudioData(b):null).then(buf=>{
+        aiStingBuf.set(mut,buf||null);
+        if(buf){const src=ctx.createBufferSource();src.buffer=buf;
+          const amp=ctx.createGain();amp.gain.value=.16*mixPrefs.intensity;
+          src.connect(amp);amp.connect(fxBus);src.start();}
+      }).catch(()=>{});
+  }
+  /* 变异音色：五种变异各有听觉身份，短促且不与峰值打架 */
+  function mutationSting(mut){
+    if(!on||!ctx||!mut)return;
+    const g=.05*mixPrefs.intensity;
+    playAiSting(mut);
+    if(mut===1){ [0,7,12,19].forEach((n,i)=>tone(880*2**(n/12),880*2**(n/12),i*.045,.5,g,'sine',true)); }
+    else if(mut===2){ tone(70,44,0,1.1,g*2,'triangle',true); noise(.5,g,0,380,.7,'lowpass'); }
+    else if(mut===3){ tone(392,392,0,.7,g,'sine',true); tone(392,392,.04,.7,g,'sine',true); }
+    else if(mut===4){ [0,2,4,7,9,12].forEach((n,i)=>tone(523*2**(n/12),523*2**(n/12),i*.03,.6,g*.8,'sine')); }
+    else if(mut===5){ [0,7,12].forEach((n,i)=>tone(262*2**(n/12),262*2**(n/12)*1.005,i*.09,2.2,g,'triangle',true)); sfx('bell',g*1.6,.1); }
+  }
+  /* 光环听觉身份：档位越高和弦越完整——闭眼也能判断稀有度 */
+  function auraIdentity(tier){
+    if(!on||!ctx)return;
+    const g=.035*mixPrefs.intensity;
+    const notes=tier<3?[0]:tier<6?[0,7]:tier<8?[0,4,7,12]:[0,7,12,19,24];
+    notes.forEach((n,i)=>tone(220*2**(n/12),220*2**(n/12),i*.07,.9+tier*.06,g,'sine',true));
+    if(tier>=7) sfx('bell',g*2,.2);
+  }
+  /* 氛围曲三态变奏：用实时滤波/播放速率模拟 calm/tense/hot，同曲无缝，无需额外素材 */
+  let bedMood=0;
+  function setBedMood(mode){
+    bedMood=mode;
+    if(!ctx||!bedSrc)return;
+    const rates=[1,1.035,1.07], cuts=[18000,9000,5200];
+    try{bedEl.playbackRate.value=rates[mode]||1;}catch{}
+    if(bedSrc && bedSrc.detune) bedSrc.detune.setTargetAtTime(mode*18,ctx.currentTime,.4);
+  }
+  function applyMix(prefs){
+    mixPrefs={...mixPrefs,...prefs};
+    if(ctx){
+      duckLayer('bed',1); duckLayer('inter',1); duckLayer('score',1);
+    }
+  }
+  /* 每日星象：以本地日期为种子的确定性序列，用于「全服同序列」轻社交比拼 */
+  function dailySeed(){
+    const d=new Date(), key=`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+    let h=2166136261; for(const c of key){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}
+    return h>>>0;
+  }
   function enable(){
     if(!ensure())return false;
     on=true;playBed();return true;
@@ -514,6 +644,9 @@ AV.audio = (function () {
   return {statusSink,enable,toggle,setTrack,nextBed,setVolume,beatDelay,levels,spectrum,ui,riser,dust,combo,bless,milestone,heat,
     preRoll,reveal,prepareEpic,enterEpic,mutation,escalate,cue,hiddenPhase,tide,stopTransient,stopScore,stopAll,
     ritualSilence,ritualBurst,ritualRestore,
+    /* 融合框架接口 */
+    chapterSign,duckLayer,duckForCue,mood,stopMood,mutationSting,auraIdentity,
+    setBedMood,applyMix,dailySeed,
     get on(){return on;}, get ready(){return !!ctx;}, get started(){return started;},
     get track(){return trackIndex;}};
 })();

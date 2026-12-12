@@ -29,7 +29,9 @@ const music = [
   {title:'Minima',           id:'USUAN1200053', file:'epic-eternal.mp3',      epic:true, vocal:true},
   {title:'Hero Down',        id:'USUAN1100880', file:'epic-abyssal.mp3',      epic:true, vocal:true},
   {title:'Final Battle of the Dark Wizards', id:'USUAN1500085', file:'epic-omega.mp3', epic:true, vocal:true},
-  {title:'Virtutes Vocis',   id:'USUAN1100800', file:'vocal-ambient.mp3',     bed:true, vocal:true}
+  {title:'Virtutes Vocis',   id:'USUAN1100800', file:'vocal-ambient.mp3',     bed:true, vocal:true},
+  /* AI 定制补充：本项目离线合成的 Stratosphere 氛围变奏床，无第三方版权，纯静态嵌入。 */
+  {title:'Strata · 观测层', id:'AI-GEN-001', file:'ai/bed-strata.mp3', bed:true, ai:true, beat:.75}
 ];
 const bedTracks = music.map((m, i) => m.bed ? i : -1).filter(i => i >= 0);
 const mediaBase = 'media/';
@@ -90,5 +92,7 @@ function writeCredits(element) {
   for (const track of music) { const row=document.createElement('li');row.append(makeSource(track.title,`https://incompetech.com/music/royalty-free/index.html?isrc=${track.id}`));musicList.append(row); }
   const effects=document.createElement('p');
   effects.append('音效采样 · ',makeSource('Sci-Fi Sounds by Kenney','https://opengameart.org/content/sci-fi-sounds'),' · ',makeSource('CC0 1.0','https://creativecommons.org/publicdomain/zero/1.0/'),'。抽卡和弦与声部由本项目实时合成。');
-  element.append(heading,photoList,musicHeading,musicList,effects);
+  const aiNote=document.createElement('p');
+  aiNote.append('AI 定制补充 · Stratosphere 氛围变奏床与 5 枚变异 sting 由本项目离线程序化合成，随页面静态嵌入、可离线运行，无第三方版权；真实曲目负责情绪峰值、实时合成负责交互衔接、这批定制素材负责长尾氛围与差异化听感。');
+  element.append(heading,photoList,musicHeading,musicList,effects,aiNote);
 }
